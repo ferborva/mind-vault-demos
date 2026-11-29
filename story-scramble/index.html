@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Scramble - put the story back in order</title>
+<style>
+  :root{
+    --pink:#ff2e88; --yellow:#ffd400; --lime:#7dff2e; --purple:#7b2eff;
+    --cyan:#2ee6ff; --orange:#ff7a1a; --ink:#141414; --paper:#fff6e5; --card:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper);
+    background-image:radial-gradient(#ffd40033 2px, transparent 2px);
+    background-size:22px 22px;
+    font-family:-apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink);
+  }
+  #app{max-width:640px; margin:0 auto; padding:16px 16px 40px; overflow-x:hidden;}
+  h1{font-family:"Arial Black", Arial, sans-serif; font-size:44px; line-height:1.02; margin:8px 0 4px;}
+  h2{font-family:"Arial Black", Arial, sans-serif; font-size:26px; margin:6px 0 10px;}
+  p{font-size:18px; line-height:1.45; margin:8px 0;}
+  .title-plaque{
+    display:inline-block; background:var(--yellow); border:3px solid var(--ink);
+    box-shadow:6px 6px 0 var(--ink); padding:10px 16px; transform:rotate(-2deg);
+  }
+  .tagline{font-weight:800; font-size:20px; margin:18px 0 4px;}
+  .sub{font-size:17px; color:#3a3a3a;}
+  .sticker{
+    display:inline-block; background:var(--lime); border:3px solid var(--ink);
+    box-shadow:3px 3px 0 var(--ink); padding:4px 10px; font-weight:800; font-size:15px;
+    transform:rotate(-1.5deg); margin:2px 4px 2px 0;
+  }
+  .sticker.pink{background:var(--pink); color:#fff;}
+  .sticker.cyan{background:var(--cyan);}
+  .sticker.purple{background:var(--purple); color:#fff;}
+  .sticker.yellow{background:var(--yellow);}
+  .btn{
+    display:block; width:100%; min-height:48px; margin:12px 0; padding:12px 16px;
+    font-size:19px; font-weight:800; font-family:inherit; color:var(--ink);
+    background:var(--yellow); border:3px solid var(--ink); border-radius:12px;
+    box-shadow:4px 4px 0 var(--ink); cursor:pointer; text-align:center;
+  }
+  .btn:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink);}
+  .btn.pink{background:var(--pink); color:#fff;}
+  .btn.lime{background:var(--lime);}
+  .btn.cyan{background:var(--cyan);}
+  .btn.white{background:#fff;}
+  .btn:disabled{background:#d9d9d9; color:#777; box-shadow:2px 2px 0 #999; cursor:default;}
+  .btn:disabled:active{transform:none;}
+  .btnrow{display:flex; gap:12px;}
+  .btnrow .btn{flex:1;}
+  .panel{
+    background:#fff; border:3px solid var(--ink); border-radius:14px;
+    box-shadow:5px 5px 0 var(--ink); padding:14px 16px; margin:14px 0;
+  }
+  .panel h3{font-family:"Arial Black", Arial, sans-serif; font-size:20px; margin:2px 0 6px;}
+  .card{
+    background:var(--card); border:3px solid var(--ink); border-radius:12px;
+    box-shadow:4px 4px 0 var(--ink); padding:14px 16px; margin:10px 0;
+    font-size:18px; line-height:1.4; min-height:48px; cursor:pointer;
+    animation:slideUp .25s ease both;
+  }
+  .card:active{transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink);}
+  .strip{
+    border:3px dashed var(--ink); border-radius:14px; background:#fffbe8;
+    padding:12px; margin:14px 0; min-height:64px;
+  }
+  .strip .slot{
+    display:flex; gap:10px; align-items:flex-start; background:#fff;
+    border:3px solid var(--ink); border-radius:10px; box-shadow:3px 3px 0 var(--ink);
+    padding:10px 12px; margin:8px 0; font-size:18px; line-height:1.4; min-height:48px;
+    cursor:pointer; animation:popIn .25s ease both;
+  }
+  .strip .slot.empty{
+    background:transparent; border-style:dashed; box-shadow:none; color:#999;
+    cursor:default; animation:none; align-items:center;
+  }
+  .num{
+    flex:0 0 auto; width:32px; height:32px; border-radius:50%; background:var(--pink);
+    color:#fff; border:2px solid var(--ink); font-weight:800; font-size:17px;
+    display:flex; align-items:center; justify-content:center; margin-top:1px;
+  }
+  .slot.empty .num{background:#e8e8e8; color:#999; border-color:#bbb;}
+  .bigcount{font-family:"Arial Black", Arial, sans-serif; font-size:34px; text-align:center; margin:14px 0 4px;}
+  .centre{text-align:center;}
+  .muted{color:#555; font-size:16px;}
+  .why{
+    background:var(--yellow); border:3px solid var(--ink); border-radius:12px;
+    box-shadow:4px 4px 0 var(--ink); padding:14px 16px; margin:14px 0;
+    font-size:18px; line-height:1.45;
+  }
+  .why b{font-family:"Arial Black", Arial, sans-serif;}
+  .reveal-sent{
+    background:#fff; border:3px solid var(--ink); border-radius:12px;
+    box-shadow:4px 4px 0 var(--ink); padding:12px 14px; margin:10px 0;
+    font-size:18px; line-height:1.45; animation:popIn .4s ease both;
+  }
+  .roundline{font-weight:800; font-size:16px; margin:4px 0 10px;}
+  .topic{font-weight:800; font-size:16px;}
+  @keyframes popIn{from{opacity:0; transform:scale(.92);} to{opacity:1; transform:scale(1);}}
+  @keyframes slideUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+  @keyframes wiggle{0%,100%{transform:rotate(0);} 25%{transform:rotate(-2deg);} 75%{transform:rotate(2deg);}}
+  .wiggle{animation:wiggle .5s ease;}
+  @media (hover:hover){
+    .btn:hover{transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--ink);}
+    .btn:disabled:hover{transform:none; box-shadow:2px 2px 0 #999;}
+    .card:hover{transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--ink);}
+    .strip .slot:hover{transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--ink);}
+    .strip .slot.empty:hover{transform:none; box-shadow:none;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+/* Story Scramble - Day 1 build (issue #56).
+   Shell, screens and the full round loop: scramble, place, check, reveal.
+   5 sample stories (one per round) so the verbatim home copy stays honest.
+   Levels, unlock rule and Together modes land on Days 2-3; the 15-story
+   pool lands on Day 4. No timer, no streak, no coins, no text input. */
+
+var STORIES = [
+  { id:"wombat", level:1, topic:"Animals", title:"The wombat's cube poo",
+    sentences:[
+      "A wombat eats tough grasses and bark all day.",
+      "Inside the wombat, the gut squeezes the food into dry lumps.",
+      "The gut is stretchy in some spots and stiff in others, so the lumps come out as cubes.",
+      "The wombat stacks the cube-shaped droppings to mark its home range."
+    ],
+    why:"The food has to be squeezed into cubes before the wombat can stack them." },
+  { id:"tadpole", level:1, topic:"Animals", title:"From tadpole to frog",
+    sentences:[
+      "A frog lays tiny eggs in the water, wrapped in jelly.",
+      "The eggs hatch into tadpoles with tails and no legs.",
+      "The tadpoles grow legs, and their tails shrink away.",
+      "The young frogs hop out of the water and onto the bank."
+    ],
+    why:"The eggs have to hatch before the tadpole can grow legs." },
+  { id:"apollo", level:2, topic:"Space", title:"Landing on the Moon",
+    sentences:[
+      "Apollo 11 dropped toward the Moon with only seconds of fuel left in its landing tank.",
+      "The computer kept flashing alarms, and the landing spot below was full of boulders.",
+      "Neil Armstrong took the controls and steered the lander past the rocks.",
+      "The lander touched down softly on a flat patch of grey dust.",
+      "Armstrong radioed back the words, 'The Eagle has landed.'"
+    ],
+    why:"The alarms and the boulders had to be dealt with before the lander could touch down safely." },
+  { id:"rainbow", level:2, topic:"How Things Work", title:"How a rainbow is made",
+    sentences:[
+      "Sunlight shines through rain falling in the sky.",
+      "Each raindrop bends the light as it passes through.",
+      "The bending splits the light into its colours.",
+      "The colours spread out into a band across the sky.",
+      "You see the band as a rainbow when the sun is behind you and the rain is in front of you."
+    ],
+    why:"The light has to be split before the colours can spread into a band." },
+  { id:"photo", level:3, topic:"Weird History", title:"The eight-hour photograph",
+    sentences:[
+      "In 1826, a French inventor named Joseph Niepce coated a metal plate with a sticky chemical that hardened in sunlight.",
+      "He put the plate in a camera and aimed it out of his window at the rooftops.",
+      "The plate sat in the camera for about eight hours while the sun moved across the sky.",
+      "Bit by bit, the light hardened the chemical where it struck, and the rooftops appeared on the plate.",
+      "When Niepce washed the plate, he had a picture that would not fade - the oldest surviving photograph."
+    ],
+    why:"The plate had to sit in the light for hours before the picture could appear." }
+];
+
+var LEVEL_NAMES = { 1:"Story Starter", 2:"Story Sorter", 3:"Story Sleuth" };
+
+function freshState(){
+  return { screen:"home", pool:[], round:0, current:null, shuffled:[],
+    placed:[], attempts:0, firstTry:0, rebuilt:0, lastCheck:null };
+}
+var S = freshState();
+
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function shuffle(arr){
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--){
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+/* Shuffle the sentence indices so the scramble is never already solved. */
+function shuffleSentences(story){
+  var idx = story.sentences.map(function(s, i){ return i; });
+  var s;
+  do { s = shuffle(idx); } while (s.every(function(v, i){ return v === i; }));
+  return s;
+}
+
+function startGame(){
+  S.pool = shuffle(STORIES.slice());
+  S.round = 0; S.firstTry = 0; S.rebuilt = 0;
+  startRound();
+}
+function startRound(){
+  S.current = S.pool[S.round];
+  S.shuffled = shuffleSentences(S.current);
+  S.placed = []; S.attempts = 0; S.lastCheck = null;
+  S.screen = "play";
+  render();
+}
+function placeCard(shuffledPos){
+  var idx = S.shuffled[shuffledPos];
+  if (S.placed.indexOf(idx) !== -1) return;
+  S.placed.push(idx);
+  render();
+}
+function unplace(placedPos){
+  S.placed.splice(placedPos, 1);
+  render();
+}
+function startOver(){
+  S.placed = [];
+  render();
+}
+function checkOrder(){
+  var n = S.current.sentences.length;
+  if (S.placed.length !== n) return;
+  var correct = 0;
+  for (var i = 0; i < n; i++){ if (S.placed[i] === i) correct++; }
+  S.lastCheck = { correct:correct, n:n, ok:(correct === n) };
+  if (S.lastCheck.ok){
+    if (S.attempts === 0) S.firstTry++;
+    S.rebuilt++;
+    showReveal();
+  } else {
+    S.attempts++;
+    S.screen = "feedback";
+    render();
+  }
+}
+/* Taking the offer ends the round with the story rebuilt, not first-try. */
+function seeHowItGoes(){
+  S.rebuilt++;
+  showReveal();
+}
+function showReveal(){
+  S.screen = "reveal";
+  render();
+}
+function nextStory(){
+  S.round++;
+  if (S.round >= S.pool.length){ S.screen = "results"; render(); }
+  else { startRound(); }
+}
+function playAgain(){ startGame(); }
+function goHome(){ S = freshState(); render(); }
+function showHow(){ S.screen = "how"; render(); }
+function showHome(){ S.screen = "home"; render(); }
+
+function levelSticker(level){
+  var cls = level === 1 ? "lime" : (level === 2 ? "yellow" : "purple");
+  return '<span class="sticker ' + cls + '">' + esc(LEVEL_NAMES[level]) + '</span>';
+}
+
+function render(){
+  var el = document.getElementById("app");
+  var h = "";
+  if (S.screen === "home"){
+    h += '<h1><span class="title-plaque">Story<br>Scramble</span></h1>';
+    h += '<p class="tagline">Practise putting a story back in order.</p>';
+    h += '<p class="sub">Five mixed-up stories. Read the sentences, tap them in the order they happened, and see if the story clicks into place.</p>';
+    h += '<button class="btn pink" onclick="startGame()">Play</button>';
+    h += '<button class="btn white" onclick="showHow()">How to play</button>';
+    h += '<p class="muted centre">A Mind Vault game - Reading Efficiency.<br>Trains reading for text structure and order, on short true stories.</p>';
+  } else if (S.screen === "how"){
+    h += '<h2>How to play</h2>';
+    h += '<div class="panel"><h3>1 - Read the cards</h3><p>A true story arrives all mixed up. Every sentence stays visible - nothing is hidden, and you can re-read as much as you like.</p></div>';
+    h += '<div class="panel"><h3>2 - Tap them in order</h3><p>Tap a sentence card to place it next in the order. Tap it again in the order strip to send it back. Nothing is timed.</p></div>';
+    h += '<div class="panel"><h3>3 - Check and see why</h3><p>When every sentence is placed, tap "Check my order". The game tells you how many sit in the right spot, never which ones. Every round ends with the story read back in its true order, plus one line on why that order makes sense.</p></div>';
+    h += '<button class="btn pink" onclick="showHome()">Got it - back home</button>';
+  } else if (S.screen === "play"){
+    var st = S.current;
+    var n = st.sentences.length;
+    h += '<p class="roundline">Story ' + (S.round + 1) + ' of ' + S.pool.length + '</p>';
+    h += '<h2>' + esc(st.title) + '</h2>';
+    h += '<p><span class="sticker cyan">' + esc(st.topic) + '</span>' + levelSticker(st.level) + '</p>';
+    h += '<p class="muted">Tap the sentences in the order the story happened.</p>';
+    h += '<div class="strip">';
+    for (var i = 0; i < n; i++){
+      if (i < S.placed.length){
+        h += '<div class="slot" onclick="unplace(' + i + ')"><span class="num">' + (i + 1) + '</span><span>' + esc(st.sentences[S.placed[i]]) + '</span></div>';
+      } else {
+        h += '<div class="slot empty"><span class="num">' + (i + 1) + '</span><span>Sentence ' + (i + 1) + ' goes here - tap a card below</span></div>';
+      }
+    }
+    h += '</div>';
+    for (var k = 0; k < S.shuffled.length; k++){
+      var idx = S.shuffled[k];
+      if (S.placed.indexOf(idx) !== -1) continue;
+      h += '<div class="card" onclick="placeCard(' + k + ')">' + esc(st.sentences[idx]) + '</div>';
+    }
+    h += '<div class="btnrow"><button class="btn white" onclick="startOver()">Start over</button>';
+    h += '<button class="btn lime" onclick="checkOrder()"' + (S.placed.length === n ? '' : ' disabled') + '>Check my order</button></div>';
+    h += '<button class="btn white" onclick="goHome()">Quit to home</button>';
+  } else if (S.screen === "feedback"){
+    var c = S.lastCheck;
+    h += '<h2>Not quite yet</h2>';
+    h += '<p class="bigcount">' + c.correct + ' of ' + c.n + ' in the right spot</p>';
+    h += '<p class="centre">Have another go? Re-read the cards and shuffle your order around.</p>';
+    h += '<button class="btn pink" onclick="showPlayAgain()">Have another go</button>';
+    h += '<button class="btn white" onclick="seeHowItGoes()">See how the story goes</button>';
+  } else if (S.screen === "reveal"){
+    var st2 = S.current;
+    h += '<h2>Here is how the story goes</h2>';
+    h += '<p><span class="sticker cyan">' + esc(st2.topic) + '</span>' + levelSticker(st2.level) + '</p>';
+    for (var r = 0; r < st2.sentences.length; r++){
+      h += '<div class="reveal-sent" style="animation-delay:' + (r * 0.35) + 's">' + esc(st2.sentences[r]) + '</div>';
+    }
+    h += '<div class="why"><b>Why this order?</b> ' + esc(st2.why) + '</div>';
+    if (S.round + 1 >= S.pool.length){
+      h += '<button class="btn pink" onclick="nextStory()">See my results</button>';
+    } else {
+      h += '<button class="btn pink" onclick="nextStory()">Next story</button>';
+    }
+  } else if (S.screen === "results"){
+    h += '<h2>All stories rebuilt</h2>';
+    h += '<p class="bigcount">You rebuilt ' + S.firstTry + ' of ' + S.pool.length + ' stories first try!</p>';
+    h += '<p class="centre">' + S.rebuilt + ' of ' + S.pool.length + ' stories rebuilt.</p>';
+    if (S.firstTry < 3){
+      h += '<p class="centre">Tricky orders this time - every story still got rebuilt!</p>';
+    }
+    h += '<button class="btn pink" onclick="playAgain()">Play again - fresh stories</button>';
+    h += '<button class="btn white" onclick="goHome()">Home</button>';
+  }
+  el.innerHTML = h;
+  if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
+}
+function showPlayAgain(){ S.screen = "play"; render(); }
+
+render();
+
+if (typeof window !== "undefined"){
+  window.__scramble = {
+    STORIES: STORIES, getState: function(){ return S; },
+    startGame: startGame, startRound: startRound, placeCard: placeCard,
+    unplace: unplace, startOver: startOver, checkOrder: checkOrder,
+    seeHowItGoes: seeHowItGoes, nextStory: nextStory, playAgain: playAgain,
+    goHome: goHome, showHow: showHow, showHome: showHome, showPlayAgain: showPlayAgain, render: render
+  };
+}
+if (typeof module !== "undefined" && module.exports){
+  module.exports = {
+    STORIES: STORIES, getState: function(){ return S; },
+    startGame: startGame, startRound: startRound, placeCard: placeCard,
+    unplace: unplace, startOver: startOver, checkOrder: checkOrder,
+    seeHowItGoes: seeHowItGoes, nextStory: nextStory, playAgain: playAgain,
+    goHome: goHome, showHow: showHow, showHome: showHome, showPlayAgain: showPlayAgain, render: render
+  };
+}
+</script>
+</body>
+</html>

@@ -87,6 +87,18 @@ sudden-death round.
 
 **▶️ [Play it](https://ferborva.github.io/mind-vault-demos/headline-duel/)**
 
+## Story Scramble
+
+Practise putting a story back in order. A short true story arrives all mixed
+up - a wombat's cube-shaped poo, a Moon landing, the photograph that took
+eight hours - and you tap the sentences into the order they happened, then
+check how many sit in the right spot. Every round ends with the story read
+back in its true order, plus one line on why that order makes sense. Five
+stories a game, about ten minutes. Day 1 build: the full round loop with five
+sample stories; levels, the Story Shelf and together modes land next.
+
+**▶️ [Play it](https://ferborva.github.io/mind-vault-demos/story-scramble/)**
+
 ---
 
 Everything here runs entirely in your browser. No account, no network, no tracking,
