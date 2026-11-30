@@ -98,6 +98,9 @@
   }
   .roundline{font-weight:800; font-size:16px; margin:4px 0 10px;}
   .topic{font-weight:800; font-size:16px;}
+  .shelf-topic{font-family:"Arial Black", Arial, sans-serif; font-size:20px; margin:18px 0 4px;}
+  .shelf-mystery{background:#ececec; text-align:center; color:#999;}
+  .shelf-mystery .mystery{font-family:"Arial Black", Arial, sans-serif; font-size:44px; color:#c2c2c2; line-height:1;}
   @keyframes popIn{from{opacity:0; transform:scale(.92);} to{opacity:1; transform:scale(1);}}
   @keyframes slideUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
   @keyframes wiggle{0%,100%{transform:rotate(0);} 25%{transform:rotate(-2deg);} 75%{transform:rotate(2deg);}}
@@ -118,11 +121,12 @@
 <div id="app"></div>
 <script>
 "use strict";
-/* Story Scramble - Day 1 build (issue #56).
-   Shell, screens and the full round loop: scramble, place, check, reveal.
-   5 sample stories (one per round) so the verbatim home copy stays honest.
-   Levels, unlock rule and Together modes land on Days 2-3; the 15-story
-   pool lands on Day 4. No timer, no streak, no coins, no text input. */
+/* Story Scramble - Day 2 build (issue #56).
+   Day 1: shell, screens and the full round loop.
+   Day 2: the two-failed-checks offer, the Story Shelf with localStorage
+   persistence, and the home-screen Start over reset. Levels, unlock rule
+   and Together modes land on Day 3; the 15-story pool lands on Day 4.
+   No timer, no streak, no coins, no text input. */
 
 var STORIES = [
   { id:"wombat", level:1, topic:"Animals", title:"The wombat's cube poo",
@@ -172,9 +176,39 @@ var STORIES = [
 
 var LEVEL_NAMES = { 1:"Story Starter", 2:"Story Sorter", 3:"Story Sleuth" };
 
+/* Saved progress (localStorage only, nothing else). The shape already holds
+   the unlock fields the Day 3 unlock rule will fill in; Day 2 only reads
+   and writes the Shelf. A corrupt or missing save starts fresh. */
+var SAVE_KEY = "storyScrambleSaveV1";
+function defaultSave(){ return { shelf:[], unlocked:1, best:{}, recent:{} }; }
+function loadSave(){
+  try {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return defaultSave();
+    var s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.shelf)) return defaultSave();
+    if (typeof s.unlocked !== "number" || s.unlocked < 1) s.unlocked = 1;
+    if (!s.best) s.best = {};
+    if (!s.recent) s.recent = {};
+    return s;
+  } catch(e){ return defaultSave(); }
+}
+function persistSave(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch(e){}
+}
+var SAVE = loadSave();
+/* Returns true only when the story joins the Shelf for the first time. */
+function addToShelf(id){
+  if (SAVE.shelf.indexOf(id) !== -1) return false;
+  SAVE.shelf.push(id);
+  persistSave();
+  return true;
+}
+
 function freshState(){
   return { screen:"home", pool:[], round:0, current:null, shuffled:[],
-    placed:[], attempts:0, firstTry:0, rebuilt:0, lastCheck:null };
+    placed:[], attempts:0, firstTry:0, rebuilt:0, lastCheck:null,
+    shelfNew:false, resetArmed:false };
 }
 var S = freshState();
 
@@ -199,6 +233,7 @@ function shuffleSentences(story){
 }
 
 function startGame(){
+  S.resetArmed = false;
   S.pool = shuffle(STORIES.slice());
   S.round = 0; S.firstTry = 0; S.rebuilt = 0;
   startRound();
@@ -206,7 +241,7 @@ function startGame(){
 function startRound(){
   S.current = S.pool[S.round];
   S.shuffled = shuffleSentences(S.current);
-  S.placed = []; S.attempts = 0; S.lastCheck = null;
+  S.placed = []; S.attempts = 0; S.lastCheck = null; S.shelfNew = false;
   S.screen = "play";
   render();
 }
@@ -233,6 +268,7 @@ function checkOrder(){
   if (S.lastCheck.ok){
     if (S.attempts === 0) S.firstTry++;
     S.rebuilt++;
+    S.shelfNew = addToShelf(S.current.id);
     showReveal();
   } else {
     S.attempts++;
@@ -243,6 +279,7 @@ function checkOrder(){
 /* Taking the offer ends the round with the story rebuilt, not first-try. */
 function seeHowItGoes(){
   S.rebuilt++;
+  S.shelfNew = addToShelf(S.current.id);
   showReveal();
 }
 function showReveal(){
@@ -257,7 +294,19 @@ function nextStory(){
 function playAgain(){ startGame(); }
 function goHome(){ S = freshState(); render(); }
 function showHow(){ S.screen = "how"; render(); }
-function showHome(){ S.screen = "home"; render(); }
+function showHome(){ S.screen = "home"; S.resetArmed = false; render(); }
+function showShelf(){ S.screen = "shelf"; S.resetArmed = false; render(); }
+/* Two taps: the first arms the reset, the second clears everything saved. */
+function armReset(){
+  if (S.resetArmed){ clearSave(); }
+  else { S.resetArmed = true; render(); }
+}
+function clearSave(){
+  try { localStorage.removeItem(SAVE_KEY); } catch(e){}
+  SAVE = defaultSave();
+  S = freshState();
+  render();
+}
 
 function levelSticker(level){
   var cls = level === 1 ? "lime" : (level === 2 ? "yellow" : "purple");
@@ -273,6 +322,9 @@ function render(){
     h += '<p class="sub">Five mixed-up stories. Read the sentences, tap them in the order they happened, and see if the story clicks into place.</p>';
     h += '<button class="btn pink" onclick="startGame()">Play</button>';
     h += '<button class="btn white" onclick="showHow()">How to play</button>';
+    h += '<button class="btn white" onclick="showShelf()">Story Shelf</button>';
+    h += '<button class="btn white" onclick="armReset()">' + (S.resetArmed ? 'Tap again to clear it all' : 'Start over') + '</button>';
+    h += '<p class="muted centre">Start over clears your Story Shelf and saved progress.</p>';
     h += '<p class="muted centre">A Mind Vault game - Reading Efficiency.<br>Trains reading for text structure and order, on short true stories.</p>';
   } else if (S.screen === "how"){
     h += '<h2>How to play</h2>';
@@ -310,7 +362,11 @@ function render(){
     h += '<p class="bigcount">' + c.correct + ' of ' + c.n + ' in the right spot</p>';
     h += '<p class="centre">Have another go? Re-read the cards and shuffle your order around.</p>';
     h += '<button class="btn pink" onclick="showPlayAgain()">Have another go</button>';
-    h += '<button class="btn white" onclick="seeHowItGoes()">See how the story goes</button>';
+    /* The peek is an offer after two checked attempts, never before. */
+    if (S.attempts >= 2){
+      h += '<p class="centre">Want to see how the story goes?</p>';
+      h += '<button class="btn white" onclick="seeHowItGoes()">See how the story goes</button>';
+    }
   } else if (S.screen === "reveal"){
     var st2 = S.current;
     h += '<h2>Here is how the story goes</h2>';
@@ -319,6 +375,9 @@ function render(){
       h += '<div class="reveal-sent" style="animation-delay:' + (r * 0.35) + 's">' + esc(st2.sentences[r]) + '</div>';
     }
     h += '<div class="why"><b>Why this order?</b> ' + esc(st2.why) + '</div>';
+    if (S.shelfNew){
+      h += '<p class="centre"><span class="sticker yellow">New on your Story Shelf!</span></p>';
+    }
     if (S.round + 1 >= S.pool.length){
       h += '<button class="btn pink" onclick="nextStory()">See my results</button>';
     } else {
@@ -331,8 +390,31 @@ function render(){
     if (S.firstTry < 3){
       h += '<p class="centre">Tricky orders this time - every story still got rebuilt!</p>';
     }
+    h += '<p class="centre">Your rebuilt stories are on your Story Shelf.</p>';
     h += '<button class="btn pink" onclick="playAgain()">Play again - fresh stories</button>';
+    h += '<button class="btn white" onclick="showShelf()">Story Shelf</button>';
     h += '<button class="btn white" onclick="goHome()">Home</button>';
+  } else if (S.screen === "shelf"){
+    var topics = ["Animals", "Space", "Sport", "How Things Work", "Weird History"];
+    var rebuiltCount = 0;
+    STORIES.forEach(function(st){ if (SAVE.shelf.indexOf(st.id) !== -1) rebuiltCount++; });
+    h += '<h2>Story Shelf</h2>';
+    h += '<p class="bigcount">' + rebuiltCount + ' of ' + STORIES.length + ' stories rebuilt</p>';
+    h += '<p class="centre">Every story you rebuild joins your Shelf. Stories you have not rebuilt yet stay a mystery.</p>';
+    topics.forEach(function(topic){
+      var group = STORIES.filter(function(st){ return st.topic === topic; });
+      if (!group.length) return;
+      h += '<p class="shelf-topic">' + esc(topic) + '</p>';
+      group.forEach(function(st){
+        if (SAVE.shelf.indexOf(st.id) !== -1){
+          h += '<div class="panel"><h3>' + esc(st.title) + '</h3><p>' + levelSticker(st.level) + '</p></div>';
+        } else {
+          h += '<div class="panel shelf-mystery"><div class="mystery">?</div><p class="muted centre">Still to rebuild</p></div>';
+        }
+      });
+    });
+    h += '<button class="btn pink" onclick="startGame()">Play</button>';
+    h += '<button class="btn white" onclick="showHome()">Back home</button>';
   }
   el.innerHTML = h;
   if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
@@ -344,19 +426,23 @@ render();
 if (typeof window !== "undefined"){
   window.__scramble = {
     STORIES: STORIES, getState: function(){ return S; },
+    getSave: function(){ return SAVE; }, SAVE_KEY: SAVE_KEY,
     startGame: startGame, startRound: startRound, placeCard: placeCard,
     unplace: unplace, startOver: startOver, checkOrder: checkOrder,
     seeHowItGoes: seeHowItGoes, nextStory: nextStory, playAgain: playAgain,
-    goHome: goHome, showHow: showHow, showHome: showHome, showPlayAgain: showPlayAgain, render: render
+    goHome: goHome, showHow: showHow, showHome: showHome, showShelf: showShelf,
+    armReset: armReset, clearSave: clearSave, showPlayAgain: showPlayAgain, render: render
   };
 }
 if (typeof module !== "undefined" && module.exports){
   module.exports = {
     STORIES: STORIES, getState: function(){ return S; },
+    getSave: function(){ return SAVE; }, SAVE_KEY: SAVE_KEY,
     startGame: startGame, startRound: startRound, placeCard: placeCard,
     unplace: unplace, startOver: startOver, checkOrder: checkOrder,
     seeHowItGoes: seeHowItGoes, nextStory: nextStory, playAgain: playAgain,
-    goHome: goHome, showHow: showHow, showHome: showHome, showPlayAgain: showPlayAgain, render: render
+    goHome: goHome, showHow: showHow, showHome: showHome, showShelf: showShelf,
+    armReset: armReset, clearSave: clearSave, showPlayAgain: showPlayAgain, render: render
   };
 }
 </script>
