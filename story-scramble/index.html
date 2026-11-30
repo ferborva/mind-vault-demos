@@ -143,7 +143,7 @@
 <div id="app"></div>
 <script>
 "use strict";
-/* Story Scramble - Day 3 build (issue #56).
+/* Story Scramble - Day 4 build (issue #56).
    Day 1: shell, screens and the full round loop.
    Day 2: the two-failed-checks offer, the Story Shelf with localStorage
    persistence, and the home-screen Start over reset.
@@ -153,11 +153,14 @@
    ordering attempt - the order on the table is their order, right or
    wrong, and the two are compared at the end of the round; that is what
    makes the comparison real, and the pair earns the first-try point if
-   either player ordered it right. The 15-story pool lands on Day 4, so
-   today each level plays the stories it has (Level 1: 2, Level 2: 2,
-   Level 3: 1) and the unlock rule cannot trigger yet - it needs a
-   five-story level, which Day 4 brings. The rule itself is live and is
-   exercised through the test hook until then.
+   either player ordered it right.
+   Day 4: the first 15-story pool (5 per level), random draw without
+   replacement, and session scoring over full 5-round games. Each level
+   now plays all 5 of its stories in a shuffled order, so a game is 5
+   rounds as the issue specifies, and the unlock rule can trigger by play
+   for the first time - a strong player unlocks the next level after 2
+   qualifying games. The remaining 30 stories land on Day 5, taking the
+   pool to the full 45.
    No timer, no streak, no coins, no text input. */
 
 var STORIES = [
@@ -203,7 +206,94 @@ var STORIES = [
       "Bit by bit, the light hardened the chemical where it struck, and the rooftops appeared on the plate.",
       "When Niepce washed the plate, he had a picture that would not fade - the oldest surviving photograph."
     ],
-    why:"The plate had to sit in the light for hours before the picture could appear." }
+    why:"The plate had to sit in the light for hours before the picture could appear." },
+  { id:"butterfly", level:1, topic:"Animals", title:"From caterpillar to butterfly",
+    sentences:[
+      "A butterfly lays tiny eggs on the underside of a leaf.",
+      "A small caterpillar hatches from each egg and munches the leaf.",
+      "The caterpillar spins a hard shell around itself and hangs still as a chrysalis.",
+      "The shell splits open, and a butterfly crawls out to dry its wings."
+    ],
+    why:"The caterpillar has to grow and change inside its shell before the butterfly can appear." },
+  { id:"bread", level:1, topic:"How Things Work", title:"How bread is made",
+    sentences:[
+      "A farmer sows wheat seeds in a field and waits for them to grow tall and golden.",
+      "The ripe wheat is cut down and ground into flour at a mill.",
+      "A baker mixes the flour with water and yeast and kneads it into soft dough.",
+      "The dough is baked in a hot oven until it turns into a crusty loaf."
+    ],
+    why:"The wheat has to be ground into flour before it can be mixed into dough and baked." },
+  { id:"longjump", level:1, topic:"Sport", title:"The long jump",
+    sentences:[
+      "The athlete runs fast down a long runway toward a white take-off board.",
+      "She plants one foot on the board and leaps high into the air.",
+      "She flies through the air with her arms stretched out in front of her.",
+      "She lands in the soft sand pit, and the jump is measured from the board to the mark she leaves."
+    ],
+    why:"The run-up has to build the speed before the jump can carry her into the sand." },
+  { id:"liverpool", level:2, topic:"Sport", title:"The night Liverpool came back",
+    sentences:[
+      "AC Milan led Liverpool 3-0 at half-time in the 2005 Champions League final in Istanbul.",
+      "Soon after half-time, Steven Gerrard headed in a cross to make it 3-1.",
+      "Two minutes later, Vladimir Smicer smashed a long shot into the net to make it 3-2.",
+      "Six minutes after that, Xabi Alonso scored from the rebound after his penalty was saved.",
+      "With the score level at 3-3, Liverpool won the penalty shootout and lifted the trophy."
+    ],
+    why:"Liverpool had to score three quick goals before the shootout could decide the final." },
+  { id:"hubble", level:2, topic:"Space", title:"Fixing the Hubble telescope",
+    sentences:[
+      "In 1990, NASA launched the Hubble telescope to take clear pictures of distant stars.",
+      "The pictures came back blurry, and the telescope could not focus.",
+      "Engineers worked out that the telescope's main mirror was ground to the wrong shape by a hair's width.",
+      "In 1993, astronauts flew up to Hubble and fitted five small mirrors to correct the light.",
+      "The pictures turned sharp, and Hubble has sent back clear images of the universe ever since."
+    ],
+    why:"The faulty mirror had to be found before it could be fixed, and only then could the pictures turn sharp." },
+  { id:"honey", level:2, topic:"Animals", title:"How bees make honey",
+    sentences:[
+      "A worker bee lands on a flower and sucks up its sweet nectar.",
+      "She flies back to the hive carrying the nectar in a special pouch.",
+      "She passes the nectar mouth to mouth to another bee, who chews it and passes it on again.",
+      "The bees fan the honey with their wings until most of the water has dried out of it.",
+      "The bees seal each full honeycomb cell with a cap of wax, and the honey keeps for months."
+    ],
+    why:"The nectar has to be passed along and dried out before it can be sealed away as honey." },
+  { id:"balloon", level:3, topic:"Weird History", title:"The first balloon flight",
+    sentences:[
+      "In 1783, two French brothers built a balloon from paper and cloth and filled it with hot air.",
+      "They tested the balloon with a sheep, a duck and a rooster riding in the basket.",
+      "The animals floated gently back to the ground, unhurt.",
+      "Two men climbed into the basket for the very next flight, with a crowd watching below.",
+      "The balloon drifted over the rooftops of Paris for about 25 minutes before landing safely in a field."
+    ],
+    why:"The animals had to land safely before anyone would risk putting people in the basket." },
+  { id:"penicillin", level:3, topic:"How Things Work", title:"The mould that became a medicine",
+    sentences:[
+      "In 1928, a scientist named Alexander Fleming left for a holiday and forgot the bacteria dishes on his bench.",
+      "While he was away, a mould spore drifted in through the window and landed on one of the dishes.",
+      "The mould grew into a fuzzy patch across the dish.",
+      "The bacteria had died in a clear ring around the mould, but grew everywhere else on the dish.",
+      "Fleming realised the mould made something that killed bacteria - and that something became the medicine penicillin."
+    ],
+    why:"The mould had to land on the dish by chance before Fleming could notice what it did to the bacteria." },
+  { id:"voyager", level:3, topic:"Space", title:"Voyager leaves the Solar System",
+    sentences:[
+      "In 1977, NASA launched two spacecraft, Voyager 1 and Voyager 2, to visit the planets beyond Mars.",
+      "Each one carried a gold record packed with greetings, music and pictures of Earth.",
+      "Voyager 1 flew past Jupiter and Saturn, sending back the clearest photos of them anyone had seen.",
+      "It kept flying on, and in 2012 it crossed the edge of the Sun's influence into the space between the stars.",
+      "It still sends faint signals back to Earth today, from farther away than anything humans have ever made."
+    ],
+    why:"The spacecraft had to pass the planets and leave the Sun's bubble before it could reach the space between the stars." },
+  { id:"bug", level:3, topic:"Weird History", title:"The moth in the machine",
+    sentences:[
+      "In 1947, a large Navy computer stopped working, and nobody could work out why.",
+      "The team opened the machine and hunted through its parts for the fault.",
+      "Between the contacts of a relay switch, they found a moth, stuck fast.",
+      "They taped the moth into the logbook next to a note about a bug being found.",
+      "Ever since, a fault in a computer has been called a bug."
+    ],
+    why:"The moth had to be found and removed before anyone could joke that a real bug had broken the computer." },
 ];
 
 var LEVEL_NAMES = { 1:"Story Starter", 2:"Story Sorter", 3:"Story Sleuth" };
@@ -254,8 +344,9 @@ function addToShelf(id){
 /* Unlock rule, exactly as the issue states it: 2 games at a level with at
    least 3 of 5 stories solved on the first check open the next level.
    Returns the level just opened, or 0. Levels never drop, so this only
-   ever moves unlocked up. With today's short pools a game cannot reach
-   3 first-try solves, so nothing opens until Day 4 grows the pools. */
+   ever moves unlocked up. Since Day 4 each level holds 5 stories, so a
+   full 5-round game can reach 3 first-try solves and the rule can
+   trigger by play. */
 function recordGameResult(level, firstTry){
   var key = String(level);
   if (typeof SAVE.best[key] !== "number" || firstTry > SAVE.best[key]) SAVE.best[key] = firstTry;
