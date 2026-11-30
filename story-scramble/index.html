@@ -101,6 +101,28 @@
   .shelf-topic{font-family:"Arial Black", Arial, sans-serif; font-size:20px; margin:18px 0 4px;}
   .shelf-mystery{background:#ececec; text-align:center; color:#999;}
   .shelf-mystery .mystery{font-family:"Arial Black", Arial, sans-serif; font-size:44px; color:#c2c2c2; line-height:1;}
+  .level-card{text-align:left; font-size:18px; line-height:1.35;}
+  .level-card .level-name{font-family:"Arial Black", Arial, sans-serif; font-size:20px; display:block;}
+  .level-card.selected{background:var(--lime);}
+  .level-locked{background:#ececec; color:#666;}
+  .level-locked h3{color:#666;}
+  .mode-btn{text-align:center;}
+  .mode-btn.selected{background:var(--lime);}
+  .role-banner{
+    background:var(--cyan); border:3px solid var(--ink); border-radius:12px;
+    box-shadow:4px 4px 0 var(--ink); padding:12px 14px; margin:12px 0;
+    font-size:18px; line-height:1.4; font-weight:800;
+  }
+  .talk{
+    background:#fff; border:3px dashed var(--ink); border-radius:12px;
+    padding:12px 14px; margin:12px 0; font-size:18px; line-height:1.4; font-weight:800;
+  }
+  .compare-list{list-style:none; margin:6px 0; padding:0;}
+  .compare-list li{
+    display:flex; gap:10px; align-items:flex-start; background:#fff;
+    border:3px solid var(--ink); border-radius:10px; box-shadow:3px 3px 0 var(--ink);
+    padding:10px 12px; margin:8px 0; font-size:18px; line-height:1.4; min-height:48px;
+  }
   @keyframes popIn{from{opacity:0; transform:scale(.92);} to{opacity:1; transform:scale(1);}}
   @keyframes slideUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
   @keyframes wiggle{0%,100%{transform:rotate(0);} 25%{transform:rotate(-2deg);} 75%{transform:rotate(2deg);}}
@@ -121,11 +143,21 @@
 <div id="app"></div>
 <script>
 "use strict";
-/* Story Scramble - Day 2 build (issue #56).
+/* Story Scramble - Day 3 build (issue #56).
    Day 1: shell, screens and the full round loop.
    Day 2: the two-failed-checks offer, the Story Shelf with localStorage
-   persistence, and the home-screen Start over reset. Levels, unlock rule
-   and Together modes land on Day 3; the 15-story pool lands on Day 4.
+   persistence, and the home-screen Start over reset.
+   Day 3: levels with a level select, the unlock rule (2 games at a level
+   with at least 3 of 5 stories right on the first check), and the Together
+   modes Take Turns and Both Order. In Both Order each player gets one
+   ordering attempt - the order on the table is their order, right or
+   wrong, and the two are compared at the end of the round; that is what
+   makes the comparison real, and the pair earns the first-try point if
+   either player ordered it right. The 15-story pool lands on Day 4, so
+   today each level plays the stories it has (Level 1: 2, Level 2: 2,
+   Level 3: 1) and the unlock rule cannot trigger yet - it needs a
+   five-story level, which Day 4 brings. The rule itself is live and is
+   exercised through the test hook until then.
    No timer, no streak, no coins, no text input. */
 
 var STORIES = [
@@ -175,10 +207,21 @@ var STORIES = [
 ];
 
 var LEVEL_NAMES = { 1:"Story Starter", 2:"Story Sorter", 3:"Story Sleuth" };
+var LEVELS = [
+  { level:1, desc:"4 sentences - clear chains, one event each." },
+  { level:2, desc:"5 sentences - two middle events could swap on a skim read." },
+  { level:3, desc:"5 sentences - the link is implied, not stated." }
+];
+var MODES = {
+  solo: { label:"Solo", desc:"Just you - order the story yourself." },
+  "take-turns": { label:"Take Turns", desc:"One reads aloud, one taps - and you swap every round." },
+  "both-order": { label:"Both Order", desc:"Each of you orders the same story on your own, then you compare." }
+};
 
-/* Saved progress (localStorage only, nothing else). The shape already holds
-   the unlock fields the Day 3 unlock rule will fill in; Day 2 only reads
-   and writes the Shelf. A corrupt or missing save starts fresh. */
+/* Saved progress (localStorage only, nothing else). Day 3 fills in the
+   unlock fields Day 2 shaped: highest level unlocked, best first-try count
+   per level, and the last two games' first-try counts per level, which is
+   what the unlock rule reads. A corrupt or missing save starts fresh. */
 var SAVE_KEY = "storyScrambleSaveV1";
 function defaultSave(){ return { shelf:[], unlocked:1, best:{}, recent:{} }; }
 function loadSave(){
@@ -188,6 +231,7 @@ function loadSave(){
     var s = JSON.parse(raw);
     if (!s || !Array.isArray(s.shelf)) return defaultSave();
     if (typeof s.unlocked !== "number" || s.unlocked < 1) s.unlocked = 1;
+    if (s.unlocked > 3) s.unlocked = 3;
     if (!s.best) s.best = {};
     if (!s.recent) s.recent = {};
     return s;
@@ -197,6 +241,9 @@ function persistSave(){
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch(e){}
 }
 var SAVE = loadSave();
+/* The level and mode picked on Home. Kept outside the game state so
+   quitting to Home keeps the pick. Defaults to the highest level open. */
+var SEL = { level: SAVE.unlocked, mode: "solo" };
 /* Returns true only when the story joins the Shelf for the first time. */
 function addToShelf(id){
   if (SAVE.shelf.indexOf(id) !== -1) return false;
@@ -204,11 +251,33 @@ function addToShelf(id){
   persistSave();
   return true;
 }
+/* Unlock rule, exactly as the issue states it: 2 games at a level with at
+   least 3 of 5 stories solved on the first check open the next level.
+   Returns the level just opened, or 0. Levels never drop, so this only
+   ever moves unlocked up. With today's short pools a game cannot reach
+   3 first-try solves, so nothing opens until Day 4 grows the pools. */
+function recordGameResult(level, firstTry){
+  var key = String(level);
+  if (typeof SAVE.best[key] !== "number" || firstTry > SAVE.best[key]) SAVE.best[key] = firstTry;
+  var rec = SAVE.recent[key] || [];
+  rec.push(firstTry);
+  if (rec.length > 2) rec = rec.slice(-2);
+  SAVE.recent[key] = rec;
+  var newly = 0;
+  if (rec.length === 2 && rec[0] >= 3 && rec[1] >= 3 && level < 3 && SAVE.unlocked < level + 1){
+    SAVE.unlocked = level + 1;
+    newly = level + 1;
+  }
+  persistSave();
+  return newly;
+}
 
 function freshState(){
   return { screen:"home", pool:[], round:0, current:null, shuffled:[],
     placed:[], attempts:0, firstTry:0, rebuilt:0, lastCheck:null,
-    shelfNew:false, resetArmed:false };
+    shelfNew:false, resetArmed:false, level:1, mode:"solo", phase:null,
+    orders:{}, counts:{}, p1FirstTry:false, p2FirstTry:false, unlockedNow:0,
+    recorded:false, talk:"" };
 }
 var S = freshState();
 
@@ -231,19 +300,48 @@ function shuffleSentences(story){
   do { s = shuffle(idx); } while (s.every(function(v, i){ return v === i; }));
   return s;
 }
-
-function startGame(){
+function levelStories(level){
+  return STORIES.filter(function(st){ return st.level === level; });
+}
+function selectLevel(level){
+  if (level > SAVE.unlocked) return;
+  SEL.level = level;
+  render();
+}
+function selectMode(mode){
+  if (!MODES[mode]) return;
+  SEL.mode = mode;
+  render();
+}
+function startGame(level, mode){
+  var wantLevel = (typeof level === "number") ? level : SEL.level;
+  var wantMode = (typeof mode === "string" && MODES[mode]) ? mode : SEL.mode;
+  /* A locked level cannot be started, from the screen or the hook. The
+     pick is left untouched when the start is refused. */
+  if (wantLevel > SAVE.unlocked) return;
+  SEL.level = wantLevel; SEL.mode = wantMode;
+  var pool = levelStories(SEL.level);
+  if (!pool.length) return;
   S.resetArmed = false;
-  S.pool = shuffle(STORIES.slice());
-  S.round = 0; S.firstTry = 0; S.rebuilt = 0;
+  S.level = SEL.level; S.mode = SEL.mode;
+  S.pool = shuffle(pool);
+  S.round = 0; S.firstTry = 0; S.rebuilt = 0; S.recorded = false; S.unlockedNow = 0;
   startRound();
 }
 function startRound(){
   S.current = S.pool[S.round];
   S.shuffled = shuffleSentences(S.current);
   S.placed = []; S.attempts = 0; S.lastCheck = null; S.shelfNew = false;
+  S.phase = (S.mode === "both-order") ? "p1" : null;
+  S.orders = {}; S.counts = {}; S.p1FirstTry = false; S.p2FirstTry = false;
+  S.talk = (S.round % 2 === 0) ? "Talk it out - why does this one go first?"
+    : "Talk it out - what has to happen before this can happen?";
   S.screen = "play";
   render();
+}
+function rolesForRound(){
+  var reader = (S.round % 2 === 0) ? 1 : 2;
+  return { reader: reader, placer: 3 - reader };
 }
 function placeCard(shuffledPos){
   var idx = S.shuffled[shuffledPos];
@@ -265,6 +363,21 @@ function checkOrder(){
   var correct = 0;
   for (var i = 0; i < n; i++){ if (S.placed[i] === i) correct++; }
   S.lastCheck = { correct:correct, n:n, ok:(correct === n) };
+  if (S.mode === "both-order"){
+    /* One attempt each: the order on the table is the player's order,
+       right or wrong, and it is recorded now for the comparison at the
+       end of the round. The pair's first-try point is earned if either
+       player ordered it right on their single check. There is no
+       re-arrange and no offer in Both Order - the talk is the point. */
+    if (S.lastCheck.ok){
+      if (S.phase === "p1") S.p1FirstTry = true; else S.p2FirstTry = true;
+    }
+    S.orders[S.phase] = S.placed.slice();
+    S.counts[S.phase] = correct;
+    S.screen = "feedback";
+    render();
+    return;
+  }
   if (S.lastCheck.ok){
     if (S.attempts === 0) S.firstTry++;
     S.rebuilt++;
@@ -276,11 +389,37 @@ function checkOrder(){
     render();
   }
 }
-/* Taking the offer ends the round with the story rebuilt, not first-try. */
+/* Taking the offer ends the round with the story rebuilt, not first-try.
+   It never appears in Both Order: each player gets one attempt there, so
+   there is no second failed check for the offer to follow. */
 function seeHowItGoes(){
   S.rebuilt++;
   S.shelfNew = addToShelf(S.current.id);
   showReveal();
+}
+/* Both Order: after the single check, Player 1 hides their order. */
+function hideOrder(){
+  S.screen = "hide";
+  render();
+}
+/* Both Order: the round ends once Player 2 has ordered. The story joins
+   the Shelf once, and the pair earns the first-try point if either player
+   ordered it right on their first check. */
+function finishBothOrder(){
+  if (S.p1FirstTry || S.p2FirstTry) S.firstTry++;
+  S.rebuilt++;
+  S.shelfNew = addToShelf(S.current.id);
+  S.screen = "compare";
+  render();
+}
+/* Both Order: Player 2 gets the same story with a fresh shuffle, and
+   Player 1's order stays hidden behind the neutral card. */
+function startP2(){
+  S.shuffled = shuffleSentences(S.current);
+  S.placed = []; S.attempts = 0; S.lastCheck = null;
+  S.phase = "p2";
+  S.screen = "play";
+  render();
 }
 function showReveal(){
   S.screen = "reveal";
@@ -288,7 +427,13 @@ function showReveal(){
 }
 function nextStory(){
   S.round++;
-  if (S.round >= S.pool.length){ S.screen = "results"; render(); }
+  if (S.round >= S.pool.length){
+    if (!S.recorded){
+      S.unlockedNow = recordGameResult(S.level, S.firstTry);
+      S.recorded = true;
+    }
+    S.screen = "results"; render();
+  }
   else { startRound(); }
 }
 function playAgain(){ startGame(); }
@@ -304,6 +449,7 @@ function armReset(){
 function clearSave(){
   try { localStorage.removeItem(SAVE_KEY); } catch(e){}
   SAVE = defaultSave();
+  SEL = { level: SAVE.unlocked, mode: "solo" };
   S = freshState();
   render();
 }
@@ -311,6 +457,20 @@ function clearSave(){
 function levelSticker(level){
   var cls = level === 1 ? "lime" : (level === 2 ? "yellow" : "purple");
   return '<span class="sticker ' + cls + '">' + esc(LEVEL_NAMES[level]) + '</span>';
+}
+function comparePanel(heading, order, count, n){
+  var st = S.current;
+  var h = '<div class="panel"><h3>' + esc(heading) + '</h3><ol class="compare-list">';
+  for (var i = 0; i < order.length; i++){
+    h += '<li><span class="num">' + (i + 1) + '</span><span>' + esc(st.sentences[order[i]]) + '</span></li>';
+  }
+  h += '</ol><p class="muted centre">' + count + ' of ' + n + ' in the right spot</p></div>';
+  return h;
+}
+function ordersEqual(a, b){
+  if (!a || !b || a.length !== b.length) return false;
+  for (var i = 0; i < a.length; i++){ if (a[i] !== b[i]) return false; }
+  return true;
 }
 
 function render(){
@@ -320,6 +480,23 @@ function render(){
     h += '<h1><span class="title-plaque">Story<br>Scramble</span></h1>';
     h += '<p class="tagline">Practise putting a story back in order.</p>';
     h += '<p class="sub">Five mixed-up stories. Read the sentences, tap them in the order they happened, and see if the story clicks into place.</p>';
+    h += '<h2>Choose your level</h2>';
+    LEVELS.forEach(function(lv){
+      var count = levelStories(lv.level).length;
+      if (lv.level <= SAVE.unlocked){
+        h += '<button class="btn level-card' + (SEL.level === lv.level ? ' selected' : '') + '" onclick="selectLevel(' + lv.level + ')"><span class="level-name">' + esc(LEVEL_NAMES[lv.level]) + '</span>' + esc(lv.desc) + '<br>' + (count === 1 ? '1 story' : count + ' stories') + ' in this level.</button>';
+      } else {
+        var prev = LEVEL_NAMES[lv.level - 1];
+        h += '<div class="panel level-locked"><h3>' + esc(LEVEL_NAMES[lv.level]) + ' - locked</h3><p>Open it by finishing 2 games at ' + esc(prev) + ' with 3 of 5 stories right on the first check.</p><p>' + esc(lv.desc) + '</p><p>' + (count === 1 ? '1 story' : count + ' stories') + ' in this level.</p></div>';
+      }
+    });
+    h += '<p class="muted">How a new level opens: finish 2 games at a level with at least 3 of 5 stories right on the first check. Levels never lock backwards and never drop.</p>';
+    h += '<h2>Playing together?</h2>';
+    Object.keys(MODES).forEach(function(key){
+      h += '<button class="btn mode-btn' + (SEL.mode === key ? ' selected' : '') + '" onclick="selectMode(\'' + key + '\')">' + esc(MODES[key].label) + '</button>';
+    });
+    h += '<p class="muted centre">' + esc(MODES[SEL.mode].desc) + '</p>';
+    h += '<p class="centre">Playing: <b>Level ' + SEL.level + ' - ' + esc(LEVEL_NAMES[SEL.level]) + '</b>, <b>' + esc(MODES[SEL.mode].label) + '</b> - ' + levelStories(SEL.level).length + ' stories in this level.</p>';
     h += '<button class="btn pink" onclick="startGame()">Play</button>';
     h += '<button class="btn white" onclick="showHow()">How to play</button>';
     h += '<button class="btn white" onclick="showShelf()">Story Shelf</button>';
@@ -331,13 +508,24 @@ function render(){
     h += '<div class="panel"><h3>1 - Read the cards</h3><p>A true story arrives all mixed up. Every sentence stays visible - nothing is hidden, and you can re-read as much as you like.</p></div>';
     h += '<div class="panel"><h3>2 - Tap them in order</h3><p>Tap a sentence card to place it next in the order. Tap it again in the order strip to send it back. Nothing is timed.</p></div>';
     h += '<div class="panel"><h3>3 - Check and see why</h3><p>When every sentence is placed, tap "Check my order". The game tells you how many sit in the right spot, never which ones. Every round ends with the story read back in its true order, plus one line on why that order makes sense.</p></div>';
+    h += '<div class="panel"><h3>Playing together</h3><p>Take Turns: one of you reads every card aloud and the other taps the order - then you swap every round. Both Order: each of you orders the same story once, on your own, then you compare. Talk it out before every check.</p></div>';
     h += '<button class="btn pink" onclick="showHome()">Got it - back home</button>';
   } else if (S.screen === "play"){
     var st = S.current;
     var n = st.sentences.length;
-    h += '<p class="roundline">Story ' + (S.round + 1) + ' of ' + S.pool.length + '</p>';
+    h += '<p class="roundline">Story ' + (S.round + 1) + ' of ' + S.pool.length + ' - Level ' + S.level + ' ' + esc(LEVEL_NAMES[S.level]) + ' - ' + esc(MODES[S.mode].label) + '</p>';
     h += '<h2>' + esc(st.title) + '</h2>';
     h += '<p><span class="sticker cyan">' + esc(st.topic) + '</span>' + levelSticker(st.level) + '</p>';
+    if (S.mode === "take-turns"){
+      var roles = rolesForRound();
+      h += '<div class="role-banner">Player ' + roles.reader + ' reads aloud - Player ' + roles.placer + ' taps the order.</div>';
+    } else if (S.mode === "both-order"){
+      if (S.phase === "p1"){
+        h += '<div class="role-banner">Player 1 - your turn to order. Player 2, look away!</div>';
+      } else {
+        h += '<div class="role-banner">Player 2 - your turn to order. No peeking at Player 1&rsquo;s order!</div>';
+      }
+    }
     h += '<p class="muted">Tap the sentences in the order the story happened.</p>';
     h += '<div class="strip">';
     for (var i = 0; i < n; i++){
@@ -353,19 +541,64 @@ function render(){
       if (S.placed.indexOf(idx) !== -1) continue;
       h += '<div class="card" onclick="placeCard(' + k + ')">' + esc(st.sentences[idx]) + '</div>';
     }
+    if (S.mode !== "solo"){
+      h += '<p class="talk">' + esc(S.talk) + '</p>';
+    }
     h += '<div class="btnrow"><button class="btn white" onclick="startOver()">Start over</button>';
     h += '<button class="btn lime" onclick="checkOrder()"' + (S.placed.length === n ? '' : ' disabled') + '>Check my order</button></div>';
     h += '<button class="btn white" onclick="goHome()">Quit to home</button>';
   } else if (S.screen === "feedback"){
     var c = S.lastCheck;
-    h += '<h2>Not quite yet</h2>';
-    h += '<p class="bigcount">' + c.correct + ' of ' + c.n + ' in the right spot</p>';
-    h += '<p class="centre">Have another go? Re-read the cards and shuffle your order around.</p>';
-    h += '<button class="btn pink" onclick="showPlayAgain()">Have another go</button>';
-    /* The peek is an offer after two checked attempts, never before. */
-    if (S.attempts >= 2){
-      h += '<p class="centre">Want to see how the story goes?</p>';
-      h += '<button class="btn white" onclick="seeHowItGoes()">See how the story goes</button>';
+    if (S.mode === "both-order"){
+      /* One attempt each: the count is the player's result, and the next
+         step is to hide it (Player 1) or compare (Player 2). No second
+         go, no offer - the talk is the point. */
+      h += '<h2>' + (c.ok ? 'Right first try!' : 'Not quite yet') + '</h2>';
+      h += '<p class="centre">Player ' + (S.phase === "p1" ? '1' : '2') + ' - ' + c.correct + ' of ' + c.n + ' in the right spot.</p>';
+      h += '<p class="centre">Your order is recorded.</p>';
+      if (S.phase === "p1"){
+        h += '<button class="btn pink" onclick="hideOrder()">Hide my order</button>';
+      } else {
+        h += '<button class="btn pink" onclick="finishBothOrder()">See how we both did</button>';
+      }
+    } else {
+      h += '<h2>Not quite yet</h2>';
+      h += '<p class="bigcount">' + c.correct + ' of ' + c.n + ' in the right spot</p>';
+      h += '<p class="centre">Have another go? Re-read the cards and shuffle your order around.</p>';
+      h += '<button class="btn pink" onclick="showPlayAgain()">Have another go</button>';
+      /* The peek is an offer after two checked attempts, never before. */
+      if (S.attempts >= 2){
+        h += '<p class="centre">Want to see how the story goes?</p>';
+        h += '<button class="btn white" onclick="seeHowItGoes()">See how the story goes</button>';
+      }
+    }
+  } else if (S.screen === "hide"){
+    h += '<h2>No peeking!</h2>';
+    h += '<div class="panel centre"><div class="mystery" style="font-family:\'Arial Black\', Arial, sans-serif; font-size:44px; color:#c2c2c2; line-height:1;">?</div><p>Player 1&rsquo;s order is hidden.</p><p>Player 2 - tap when you are ready to order the same story.</p></div>';
+    h += '<button class="btn pink" onclick="startP2()">Player 2 - I am ready</button>';
+    h += '<button class="btn white" onclick="goHome()">Quit to home</button>';
+  } else if (S.screen === "compare"){
+    var st3 = S.current;
+    h += '<h2>How did you both order it?</h2>';
+    h += comparePanel("Player 1's order", S.orders.p1, S.counts.p1, st3.sentences.length);
+    h += comparePanel("Player 2's order", S.orders.p2, S.counts.p2, st3.sentences.length);
+    h += '<h2>The true order</h2>';
+    for (var r3 = 0; r3 < st3.sentences.length; r3++){
+      h += '<div class="reveal-sent" style="animation-delay:' + (r3 * 0.35) + 's">' + esc(st3.sentences[r3]) + '</div>';
+    }
+    h += '<div class="why"><b>Why this order?</b> ' + esc(st3.why) + '</div>';
+    if (!ordersEqual(S.orders.p1, S.orders.p2)){
+      h += '<div class="why"><b>Talk it out</b> - what did each of you notice?</div>';
+    } else {
+      h += '<p class="centre">You both saw the story the same way.</p>';
+    }
+    if (S.shelfNew){
+      h += '<p class="centre"><span class="sticker yellow">New on your Story Shelf!</span></p>';
+    }
+    if (S.round + 1 >= S.pool.length){
+      h += '<button class="btn pink" onclick="nextStory()">See my results</button>';
+    } else {
+      h += '<button class="btn pink" onclick="nextStory()">Next story</button>';
     }
   } else if (S.screen === "reveal"){
     var st2 = S.current;
@@ -378,6 +611,10 @@ function render(){
     if (S.shelfNew){
       h += '<p class="centre"><span class="sticker yellow">New on your Story Shelf!</span></p>';
     }
+    if (S.mode === "take-turns" && S.round + 1 < S.pool.length){
+      var nextRoles = { reader: (S.round % 2 === 0) ? 2 : 1, placer: (S.round % 2 === 0) ? 1 : 2 };
+      h += '<p class="centre">Next round, swap roles - Player ' + nextRoles.reader + ' reads, Player ' + nextRoles.placer + ' taps.</p>';
+    }
     if (S.round + 1 >= S.pool.length){
       h += '<button class="btn pink" onclick="nextStory()">See my results</button>';
     } else {
@@ -385,9 +622,17 @@ function render(){
     }
   } else if (S.screen === "results"){
     h += '<h2>All stories rebuilt</h2>';
+    h += '<p class="centre">Level ' + S.level + ' - ' + esc(LEVEL_NAMES[S.level]) + ' - ' + esc(MODES[S.mode].label) + '</p>';
     h += '<p class="bigcount">You rebuilt ' + S.firstTry + ' of ' + S.pool.length + ' stories first try!</p>';
     h += '<p class="centre">' + S.rebuilt + ' of ' + S.pool.length + ' stories rebuilt.</p>';
-    if (S.firstTry < 3){
+    if (S.unlockedNow){
+      h += '<p class="centre"><span class="sticker yellow">Level ' + S.unlockedNow + ' is open - ' + esc(LEVEL_NAMES[S.unlockedNow]) + ' is ready when you are!</span></p>';
+    }
+    var best = SAVE.best[String(S.level)];
+    if (typeof best === "number"){
+      h += '<p class="centre">Best first-try at this level: ' + best + ' of ' + S.pool.length + '.</p>';
+    }
+    if (S.firstTry < 3 && S.firstTry < S.pool.length){
       h += '<p class="centre">Tricky orders this time - every story still got rebuilt!</p>';
     }
     h += '<p class="centre">Your rebuilt stories are on your Story Shelf.</p>';
@@ -425,24 +670,34 @@ render();
 
 if (typeof window !== "undefined"){
   window.__scramble = {
-    STORIES: STORIES, getState: function(){ return S; },
-    getSave: function(){ return SAVE; }, SAVE_KEY: SAVE_KEY,
+    STORIES: STORIES, LEVELS: LEVELS, MODES: MODES, LEVEL_NAMES: LEVEL_NAMES,
+    getState: function(){ return S; },
+    getSave: function(){ return SAVE; }, getSelection: function(){ return SEL; },
+    SAVE_KEY: SAVE_KEY,
     startGame: startGame, startRound: startRound, placeCard: placeCard,
     unplace: unplace, startOver: startOver, checkOrder: checkOrder,
     seeHowItGoes: seeHowItGoes, nextStory: nextStory, playAgain: playAgain,
     goHome: goHome, showHow: showHow, showHome: showHome, showShelf: showShelf,
-    armReset: armReset, clearSave: clearSave, showPlayAgain: showPlayAgain, render: render
+    armReset: armReset, clearSave: clearSave, showPlayAgain: showPlayAgain,
+    selectLevel: selectLevel, selectMode: selectMode, startP2: startP2,
+    hideOrder: hideOrder, finishBothOrder: finishBothOrder,
+    recordGameResult: recordGameResult, render: render
   };
 }
 if (typeof module !== "undefined" && module.exports){
   module.exports = {
-    STORIES: STORIES, getState: function(){ return S; },
-    getSave: function(){ return SAVE; }, SAVE_KEY: SAVE_KEY,
+    STORIES: STORIES, LEVELS: LEVELS, MODES: MODES, LEVEL_NAMES: LEVEL_NAMES,
+    getState: function(){ return S; },
+    getSave: function(){ return SAVE; }, getSelection: function(){ return SEL; },
+    SAVE_KEY: SAVE_KEY,
     startGame: startGame, startRound: startRound, placeCard: placeCard,
     unplace: unplace, startOver: startOver, checkOrder: checkOrder,
     seeHowItGoes: seeHowItGoes, nextStory: nextStory, playAgain: playAgain,
     goHome: goHome, showHow: showHow, showHome: showHome, showShelf: showShelf,
-    armReset: armReset, clearSave: clearSave, showPlayAgain: showPlayAgain, render: render
+    armReset: armReset, clearSave: clearSave, showPlayAgain: showPlayAgain,
+    selectLevel: selectLevel, selectMode: selectMode, startP2: startP2,
+    hideOrder: hideOrder, finishBothOrder: finishBothOrder,
+    recordGameResult: recordGameResult, render: render
   };
 }
 </script>
