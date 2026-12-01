@@ -53,11 +53,13 @@
 <body>
 <div id="app"></div>
 <script>
-// Echo Trail - Mind Vault Week 2 game 2 (#57), Day 1 build.
+// Echo Trail - Mind Vault Week 2 game 2 (#57), Day 2 build.
 // Watch a trail of emoji walk past, then tap them back in the same order.
-// Day 1 scope: watch + recall loop at Level 1 (Wanderer), fixed 10-emoji
-// pool, trail length fixed at 3, 10 trails per run. Grow / ease-back rule,
-// exposure ramp, levels 2-3 unlock and Together modes land on later days.
+// Day 2 scope: the grow / ease-back rule and the exposure ramp, at Level 1
+// (Wanderer, start 3, grow to 5). A clean trail adds one traveller to the
+// next trail and quickens the walk by 100ms, to a floor of 500ms; a miss
+// eases the next trail back by one traveller and the walk back toward
+// one second. Levels 2-3 unlock and Together modes land on later days.
 var POOL = ["\uD83D\uDC36", "\uD83D\uDC31", "\uD83D\uDC37", "\uD83D\uDC38", "\uD83E\uDD81", "\uD83D\uDC35", "\uD83D\uDC30", "\uD83E\uDD8A", "\uD83D\uDC3C", "\uD83D\uDC22"];
 var LEVELS = [
   { name: "Wanderer", start: 3, max: 5, openRule: "" },
@@ -65,7 +67,12 @@ var LEVELS = [
   { name: "Trailblazer", start: 5, max: 9, openRule: "Reach a 7-traveller trail at Tracker to open this level." }
 ];
 var TRAILS_PER_RUN = 10;
-var WATCH_MS = 1000;
+// Exposure: the walk starts at one second per traveller. A clean recall
+// quickens it by 100ms, to a floor of 500ms; a miss eases it back toward
+// one second. The recall itself is never timed.
+var WATCH_BASE_MS = 1000;
+var WATCH_FLOOR_MS = 500;
+var WATCH_STEP_MS = 100;
 
 function loadSave() {
   var d = { unlocked: 1, best: { "1": 0, "2": 0, "3": 0 } };
@@ -89,6 +96,7 @@ var save = loadSave();
 function freshState() {
   return { screen: "home", level: 1, trailNum: 0, trail: [], shown: 0,
     placed: [], tray: [], trailClean: true, cleanCount: 0, longest: 0,
+    trailLen: 0, watchMs: WATCH_BASE_MS, nextNote: "",
     watchTimer: null, wobble: null, missNote: false };
 }
 var S = freshState();
@@ -113,12 +121,16 @@ function startRun(level) {
   clearWatchTimer();
   S = freshState();
   S.level = level;
+  S.trailLen = LEVELS[level - 1].start;
+  S.watchMs = WATCH_BASE_MS;
   S.trailNum = 1;
   startTrail();
 }
 function startTrail() {
-  // Day 1: trail length is fixed at the level start length (3 at Wanderer).
-  var len = LEVELS[S.level - 1].start;
+  // Day 2: the trail length is the run's current length - it grows by one
+  // after a clean trail (to the level max) and eases back by one after a
+  // miss (to the level start), never below, never out.
+  var len = S.trailLen || LEVELS[S.level - 1].start;
   S.trail = sample(len);
   S.shown = 0;
   S.placed = [];
@@ -135,7 +147,7 @@ function showNext() {
   if (S.shown < S.trail.length) {
     S.shown++;
     render();
-    S.watchTimer = setTimeout(showNext, WATCH_MS);
+    S.watchTimer = setTimeout(showNext, S.watchMs);
   } else {
     S.watchTimer = setTimeout(toRecall, 700);
   }
@@ -181,6 +193,30 @@ function completeTrail() {
     save.best[String(S.level)] = S.trail.length;
     persistSave();
   }
+  // Grow / ease-back rule (Day 2): a clean trail adds one traveller to the
+  // next trail, to the level max, and quickens the walk by one step, to
+  // the floor; a miss eases the next trail back by one, to the level
+  // start, and the walk back toward one second. Nothing is ever taken
+  // away - the next trail only shortens, and the level already earned
+  // stays earned.
+  var lvl = LEVELS[S.level - 1];
+  if (S.trailClean) {
+    if (S.trailLen < lvl.max) {
+      S.trailLen++;
+      S.nextNote = "grow";
+    } else {
+      S.nextNote = "stay-max";
+    }
+    S.watchMs = Math.max(S.watchMs - WATCH_STEP_MS, WATCH_FLOOR_MS);
+  } else {
+    if (S.trailLen > lvl.start) {
+      S.trailLen--;
+      S.nextNote = "ease";
+    } else {
+      S.nextNote = "stay-floor";
+    }
+    S.watchMs = Math.min(S.watchMs + WATCH_STEP_MS, WATCH_BASE_MS);
+  }
   S.screen = "between";
   render();
 }
@@ -202,7 +238,7 @@ function levelCard(l) {
   var bestLine = best > 0 ? "Best trail ever: " + best : "Best trail ever: not yet - play a run!";
   if (l <= save.unlocked) {
     return "<div class='levelcard'><h3>Level " + l + " - " + lvl.name + "</h3>" +
-      "<p>Trails of " + lvl.start + " travellers.</p>" +
+      "<p>Trails start at " + lvl.start + " travellers and grow to " + lvl.max + ".</p>" +
       "<p>" + bestLine + "</p>" +
       "<button class='btn teal' onclick=\"startRun(" + l + ")\">Play " + lvl.name + "</button></div>";
   }
@@ -225,8 +261,8 @@ function renderHow() {
   return "<h2>How to play</h2>" +
     "<div class='howpanel'><h3>1. Watch</h3><p>The travellers walk past one at a time. The game tells you how many are coming - just watch.</p></div>" +
     "<div class='howpanel'><h3>2. Tap it back</h3><p>The travellers shuffle into a tray at the bottom. Tap them in the same order they walked past.</p></div>" +
-    "<div class='howpanel'><h3>3. A miss just wobbles</h3><p>Nothing is lost and nothing is timed. The trail stays where it was - keep going until it is all back together.</p></div>" +
-    "<div class='howpanel'><h3>4. Ten trails a run</h3><p>How many can you get clean? Your best trail ever is kept, just for you.</p></div>" +
+    "<div class='howpanel'><h3>3. Clean trails grow</h3><p>A clean trail adds one more traveller next time. A miss eases the next trail back by one. Nothing is lost and nothing is timed.</p></div>" +
+    "<div class='howpanel'><h3>4. Ten trails a run</h3><p>How many can you get clean? Your best trail ever is kept, just for you. The trail walks a little faster as the trails go clean, and eases back when one gets away - the tapping back is never timed.</p></div>" +
     "<button class='btn teal' onclick=\"quitToHome()\">Got it - back home</button>";
 }
 function renderWatch() {
@@ -257,10 +293,15 @@ function renderRecall() {
     "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
 }
 function renderBetween() {
-  var line = S.trailClean ? "Clean trail! Nice remembering." : "That trail got away - but you still put it back together.";
+  var line = "";
+  if (S.nextNote === "grow") line = "Clean! One more traveller next time.";
+  else if (S.nextNote === "stay-max") line = "Clean! You are holding the longest trail for this level.";
+  else if (S.nextNote === "ease") line = "That one got away - one fewer next time.";
+  else if (S.nextNote === "stay-floor") line = "That one got away - the next trail stays at " + S.trailLen + " travellers.";
+  else line = S.trailClean ? "Clean trail! Nice remembering." : "That trail got away - but you still put it back together.";
   return "<div class='card centre'><h2>" + line + "</h2>" +
     "<p>The trail was:</p><p class='trailshow'>" + S.trail.join(" ") + "</p>" +
-    "<p>Trail " + S.trailNum + " of " + TRAILS_PER_RUN + " done.</p>" +
+    "<p>Trail " + S.trailNum + " of " + TRAILS_PER_RUN + " done. Next trail: " + S.trailLen + " travellers.</p>" +
     "<button class='btn teal' onclick=\"nextTrail()\">" + (S.trailNum >= TRAILS_PER_RUN ? "See how I did" : "Next trail") + "</button></div>" +
     "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
 }
@@ -298,20 +339,21 @@ function snapshot() {
   return { screen: S.screen, level: S.level, trailNum: S.trailNum,
     trail: S.trail.slice(), shown: S.shown, placed: S.placed.slice(),
     tray: S.tray.slice(), trailClean: S.trailClean, cleanCount: S.cleanCount,
-    longest: S.longest, wobble: S.wobble,
+    longest: S.longest, wobble: S.wobble, trailLen: S.trailLen,
+    watchMs: S.watchMs, nextNote: S.nextNote,
     save: JSON.parse(JSON.stringify(save)) };
 }
 if (typeof window !== "undefined") {
   window.__echo = {
     state: snapshot,
-    setWatchMs: function (ms) { WATCH_MS = ms; },
+    setWatchMs: function (ms) { S.watchMs = ms; },
     finishWatch: function () { if (S.screen === "watch") { clearWatchTimer(); toRecall(); } }
   };
 }
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { getState: snapshot, startRun: startRun, tapTray: tapTray,
     nextTrail: nextTrail, quitToHome: quitToHome, showHow: showHow,
-    setWatchMs: function (ms) { WATCH_MS = ms; },
+    setWatchMs: function (ms) { S.watchMs = ms; },
     finishWatch: function () { if (S.screen === "watch") { clearWatchTimer(); toRecall(); } } };
 }
 </script>

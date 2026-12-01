@@ -106,7 +106,7 @@ walks past one at a time - a fox, a dog, a panda - and then you tap them back
 in the same order they came. A miss just wobbles gently and the trail stays
 where it was, so you can keep going. Ten trails a run, about five to eight
 minutes. Day 1 build: the watch and recall loop at Level 1 with a 10-emoji
-pool; longer trails, levels 2-3 and together modes land next.
+pool. Day 2 build: a clean trail adds one more traveller to the next trail (to 5 at Wanderer) and quickens the walk, a miss eases the next trail back by one; levels 2-3 and together modes land next.
 
 **▶️ [Play it](https://ferborva.github.io/mind-vault-demos/echo-trail/)**
 
