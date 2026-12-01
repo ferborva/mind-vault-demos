@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo Trail - Mind Vault</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif; background: #FFE45E; color: #161513; }
+  #app { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 44px; margin: 8px 0 0; letter-spacing: 1px; text-transform: uppercase; }
+  h2 { font-size: 26px; margin: 6px 0 10px; }
+  p { font-size: 18px; line-height: 1.45; margin: 8px 0; }
+  .tagline { font-size: 20px; font-weight: bold; margin: 4px 0 2px; }
+  .subline { font-size: 17px; margin: 2px 0 14px; }
+  .card { background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 16px; margin: 14px 0; }
+  .sticker { display: inline-block; background: #FF5DA2; color: #fff; border: 3px solid #161513; border-radius: 999px; padding: 4px 14px; font-weight: bold; font-size: 16px; transform: rotate(-2deg); box-shadow: 3px 3px 0 #161513; }
+  .sticker.teal { background: #2EC4B6; }
+  .btn { display: inline-block; min-height: 52px; min-width: 52px; padding: 12px 22px; font-size: 20px; font-weight: bold; font-family: inherit; color: #161513; background: #FF5DA2; border: 3px solid #161513; border-radius: 12px; box-shadow: 4px 4px 0 #161513; cursor: pointer; margin: 6px 6px 6px 0; }
+  .btn.teal { background: #2EC4B6; }
+  .btn.plain { background: #fff; }
+  .btn.small { min-height: 48px; font-size: 17px; padding: 10px 16px; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  @media (hover:hover) {
+    .btn:hover { filter: brightness(1.07); }
+    .traybtn:hover { filter: brightness(1.07); }
+  }
+  .levelcard { background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 14px 16px; margin: 12px 0; }
+  .levelcard.locked { background: #E8E4D8; color: #6B675E; box-shadow: 5px 5px 0 #9A948A; }
+  .levelcard h3 { margin: 0 0 4px; font-size: 22px; }
+  .levelcard p { margin: 4px 0; font-size: 17px; }
+  .trailline { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; min-height: 96px; padding: 12px 6px; }
+  .traveller { font-size: 64px; line-height: 1; animation: pop 0.35s ease-out; }
+  @keyframes pop { 0% { transform: scale(0.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  .slot { width: 72px; height: 72px; border: 3px dashed #9A948A; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 40px; color: #9A948A; background: #FFF8D6; }
+  .slot.filled { border-style: solid; border-color: #161513; background: #fff; box-shadow: 3px 3px 0 #161513; animation: pop 0.35s ease-out; }
+  .tray { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 10px 4px; }
+  .traybtn { width: 76px; height: 76px; font-size: 46px; line-height: 1; background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 4px 4px 0 #161513; cursor: pointer; font-family: inherit; padding: 0; }
+  .traybtn.wobble { animation: wobble 0.5s ease-in-out; background: #FFE1EC; }
+  @keyframes wobble { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px) rotate(-4deg); } 75% { transform: translateX(7px) rotate(4deg); } }
+  .countline { font-size: 20px; font-weight: bold; text-align: center; margin: 6px 0; }
+  .gentle { font-size: 17px; text-align: center; color: #5A554C; min-height: 24px; margin: 4px 0; }
+  .howpanel { background: #FFF8D6; border: 3px solid #161513; border-radius: 12px; padding: 12px 14px; margin: 10px 0; box-shadow: 4px 4px 0 #161513; }
+  .howpanel h3 { margin: 0 0 4px; font-size: 20px; }
+  .howpanel p { margin: 2px 0; font-size: 17px; }
+  .bignum { font-size: 30px; font-weight: bold; }
+  .centre { text-align: center; }
+  .quiet { font-size: 15px; color: #5A554C; }
+  .quitlink { background: none; border: none; font-family: inherit; font-size: 16px; color: #5A554C; text-decoration: underline; cursor: pointer; padding: 10px; min-height: 44px; }
+  .trailshow { font-size: 44px; letter-spacing: 4px; text-align: center; margin: 8px 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Echo Trail - Mind Vault Week 2 game 2 (#57), Day 1 build.
+// Watch a trail of emoji walk past, then tap them back in the same order.
+// Day 1 scope: watch + recall loop at Level 1 (Wanderer), fixed 10-emoji
+// pool, trail length fixed at 3, 10 trails per run. Grow / ease-back rule,
+// exposure ramp, levels 2-3 unlock and Together modes land on later days.
+var POOL = ["\uD83D\uDC36", "\uD83D\uDC31", "\uD83D\uDC37", "\uD83D\uDC38", "\uD83E\uDD81", "\uD83D\uDC35", "\uD83D\uDC30", "\uD83E\uDD8A", "\uD83D\uDC3C", "\uD83D\uDC22"];
+var LEVELS = [
+  { name: "Wanderer", start: 3, max: 5, openRule: "" },
+  { name: "Tracker", start: 4, max: 7, openRule: "Reach a 5-traveller trail at Wanderer to open this level." },
+  { name: "Trailblazer", start: 5, max: 9, openRule: "Reach a 7-traveller trail at Tracker to open this level." }
+];
+var TRAILS_PER_RUN = 10;
+var WATCH_MS = 1000;
+
+function loadSave() {
+  var d = { unlocked: 1, best: { "1": 0, "2": 0, "3": 0 } };
+  try {
+    var raw = localStorage.getItem("echoTrailSaveV1");
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && typeof s.unlocked === "number" && s.unlocked >= 1 && s.unlocked <= 3) d.unlocked = s.unlocked;
+      if (s && s.best) {
+        [1, 2, 3].forEach(function (l) { if (typeof s.best[String(l)] === "number" && s.best[String(l)] >= 0) d.best[String(l)] = s.best[String(l)]; });
+      }
+    }
+  } catch (e) { /* corrupt save starts fresh */ }
+  return d;
+}
+function persistSave() {
+  try { localStorage.setItem("echoTrailSaveV1", JSON.stringify(save)); } catch (e) { /* storage unavailable, play on */ }
+}
+var save = loadSave();
+
+function freshState() {
+  return { screen: "home", level: 1, trailNum: 0, trail: [], shown: 0,
+    placed: [], tray: [], trailClean: true, cleanCount: 0, longest: 0,
+    watchTimer: null, wobble: null, missNote: false };
+}
+var S = freshState();
+
+function shuffle(a) {
+  var arr = a.slice();
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function sample(n) {
+  return shuffle(POOL).slice(0, n);
+}
+function clearWatchTimer() {
+  if (S.watchTimer !== null) { clearTimeout(S.watchTimer); S.watchTimer = null; }
+}
+
+function startRun(level) {
+  if (level > save.unlocked) return;
+  clearWatchTimer();
+  S = freshState();
+  S.level = level;
+  S.trailNum = 1;
+  startTrail();
+}
+function startTrail() {
+  // Day 1: trail length is fixed at the level start length (3 at Wanderer).
+  var len = LEVELS[S.level - 1].start;
+  S.trail = sample(len);
+  S.shown = 0;
+  S.placed = [];
+  S.tray = [];
+  S.trailClean = true;
+  S.wobble = null;
+  S.missNote = false;
+  S.screen = "watch";
+  render();
+  showNext();
+}
+function showNext() {
+  if (S.screen !== "watch") return;
+  if (S.shown < S.trail.length) {
+    S.shown++;
+    render();
+    S.watchTimer = setTimeout(showNext, WATCH_MS);
+  } else {
+    S.watchTimer = setTimeout(toRecall, 700);
+  }
+}
+function toRecall() {
+  if (S.screen !== "watch") return;
+  // Shuffle the tray, and never deal it already in trail order - tapping
+  // left to right must not solve a trail without remembering it.
+  var tray = shuffle(S.trail);
+  var tries = 0;
+  while (tray.join("") === S.trail.join("") && tries < 50) { tray = shuffle(S.trail); tries++; }
+  if (tray.join("") === S.trail.join("")) { var t = tray[0]; tray[0] = tray[1]; tray[1] = t; }
+  S.tray = tray;
+  S.screen = "recall";
+  render();
+}
+function tapTray(e) {
+  if (S.screen !== "recall") return;
+  var next = S.trail[S.placed.length];
+  if (e === next) {
+    S.placed.push(e);
+    S.tray = S.tray.filter(function (x) { return x !== e; });
+    S.wobble = null;
+    S.missNote = false;
+    if (S.placed.length === S.trail.length) { completeTrail(); return; }
+    render();
+  } else {
+    S.trailClean = false;
+    S.wobble = e;
+    S.missNote = true;
+    render();
+    (function () {
+      setTimeout(function () {
+        if (S.screen === "recall") { S.wobble = null; render(); }
+      }, 550);
+    })();
+  }
+}
+function completeTrail() {
+  if (S.trail.length > S.longest) S.longest = S.trail.length;
+  if (S.trailClean) S.cleanCount++;
+  if (S.trail.length > (save.best[String(S.level)] || 0)) {
+    save.best[String(S.level)] = S.trail.length;
+    persistSave();
+  }
+  S.screen = "between";
+  render();
+}
+function nextTrail() {
+  if (S.trailNum >= TRAILS_PER_RUN) { S.screen = "results"; render(); return; }
+  S.trailNum++;
+  startTrail();
+}
+function quitToHome() {
+  clearWatchTimer();
+  S = freshState();
+  render();
+}
+function showHow() { S.screen = "how"; render(); }
+
+function levelCard(l) {
+  var lvl = LEVELS[l - 1];
+  var best = save.best[String(l)] || 0;
+  var bestLine = best > 0 ? "Best trail ever: " + best : "Best trail ever: not yet - play a run!";
+  if (l <= save.unlocked) {
+    return "<div class='levelcard'><h3>Level " + l + " - " + lvl.name + "</h3>" +
+      "<p>Trails of " + lvl.start + " travellers.</p>" +
+      "<p>" + bestLine + "</p>" +
+      "<button class='btn teal' onclick=\"startRun(" + l + ")\">Play " + lvl.name + "</button></div>";
+  }
+  return "<div class='levelcard locked'><h3>Level " + l + " - " + lvl.name + " (locked)</h3>" +
+    "<p>Trails of " + lvl.start + " to " + lvl.max + " travellers.</p>" +
+    "<p>" + lvl.openRule + "</p>" +
+    "<p>" + bestLine + "</p></div>";
+}
+
+function renderHome() {
+  return "<h1>Echo Trail</h1>" +
+    "<p class='tagline'>Practise remembering a trail in order.</p>" +
+    "<p class='subline'>Watch the travellers walk past, then tap them back in the same order they came.</p>" +
+    "<p><span class='sticker'>10 trails a run</span> <span class='sticker teal'>Just you and the trail</span></p>" +
+    "<button class='btn' onclick=\"showHow()\">How to play</button>" +
+    levelCard(1) + levelCard(2) + levelCard(3) +
+    "<p class='quiet'>Echo Trail is a Mind Vault game. It trains remembering a sequence in order, in the emoji trails the game itself uses. It does not claim to improve general memory, school results, or remembering homework, names, or lists.</p>";
+}
+function renderHow() {
+  return "<h2>How to play</h2>" +
+    "<div class='howpanel'><h3>1. Watch</h3><p>The travellers walk past one at a time. The game tells you how many are coming - just watch.</p></div>" +
+    "<div class='howpanel'><h3>2. Tap it back</h3><p>The travellers shuffle into a tray at the bottom. Tap them in the same order they walked past.</p></div>" +
+    "<div class='howpanel'><h3>3. A miss just wobbles</h3><p>Nothing is lost and nothing is timed. The trail stays where it was - keep going until it is all back together.</p></div>" +
+    "<div class='howpanel'><h3>4. Ten trails a run</h3><p>How many can you get clean? Your best trail ever is kept, just for you.</p></div>" +
+    "<button class='btn teal' onclick=\"quitToHome()\">Got it - back home</button>";
+}
+function renderWatch() {
+  var shown = S.trail.slice(0, S.shown);
+  var line = shown.map(function (e) { return "<span class='traveller'>" + e + "</span>"; }).join("");
+  return "<p class='countline'>Watch - " + S.trail.length + " travellers</p>" +
+    "<div class='card'><div class='trailline'>" + (line || "<span class='quiet'>Here they come...</span>") + "</div>" +
+    "<p class='centre quiet'>Traveller " + S.shown + " of " + S.trail.length + "</p></div>" +
+    "<p class='centre quiet'>Nothing to tap yet - just watch.</p>" +
+    "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
+}
+function renderRecall() {
+  var slots = "";
+  for (var i = 0; i < S.trail.length; i++) {
+    if (i < S.placed.length) slots += "<span class='slot filled'>" + S.placed[i] + "</span>";
+    else slots += "<span class='slot'>?</span>";
+  }
+  var tray = S.tray.map(function (e) {
+    var cls = "traybtn" + (S.wobble === e ? " wobble" : "");
+    return "<button class='" + cls + "' onclick=\"tapTray('" + e + "')\">" + e + "</button>";
+  }).join("");
+  var note = S.missNote ? "That one is not next in the trail - have another look." : "&nbsp;";
+  return "<p class='countline'>Tap them back - trail " + S.trailNum + " of " + TRAILS_PER_RUN + "</p>" +
+    "<div class='card'><div class='trailline'>" + slots + "</div>" +
+    "<p class='gentle'>" + note + "</p>" +
+    "<div class='tray'>" + tray + "</div></div>" +
+    "<p class='centre quiet'>Take your time - nothing here is timed.</p>" +
+    "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
+}
+function renderBetween() {
+  var line = S.trailClean ? "Clean trail! Nice remembering." : "That trail got away - but you still put it back together.";
+  return "<div class='card centre'><h2>" + line + "</h2>" +
+    "<p>The trail was:</p><p class='trailshow'>" + S.trail.join(" ") + "</p>" +
+    "<p>Trail " + S.trailNum + " of " + TRAILS_PER_RUN + " done.</p>" +
+    "<button class='btn teal' onclick=\"nextTrail()\">" + (S.trailNum >= TRAILS_PER_RUN ? "See how I did" : "Next trail") + "</button></div>" +
+    "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
+}
+function renderResults() {
+  var best = save.best[String(S.level)] || 0;
+  var gentle = "";
+  if (S.cleanCount === TRAILS_PER_RUN) gentle = "Every trail clean - beautiful remembering.";
+  else if (S.cleanCount <= 3) gentle = "Every trail got rebuilt - nice going.";
+  return "<div class='card centre'><h2>Run done!</h2>" +
+    "<p><span class='bignum'>Longest trail: " + S.longest + "</span></p>" +
+    "<p><span class='bignum'>Clean trails: " + S.cleanCount + " of " + TRAILS_PER_RUN + "</span></p>" +
+    "<p>Best trail ever at " + LEVELS[S.level - 1].name + ": " + best + "</p>" +
+    (gentle ? "<p>" + gentle + "</p>" : "") +
+    "<button class='btn' onclick=\"startRun(" + S.level + ")\">Play again</button> " +
+    "<button class='btn plain' onclick=\"quitToHome()\">Home</button></div>";
+}
+function render() {
+  var el = document.getElementById("app");
+  var html = "";
+  if (S.screen === "home") html = renderHome();
+  else if (S.screen === "how") html = renderHow();
+  else if (S.screen === "watch") html = renderWatch();
+  else if (S.screen === "recall") html = renderRecall();
+  else if (S.screen === "between") html = renderBetween();
+  else if (S.screen === "results") html = renderResults();
+  el.innerHTML = html;
+  if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
+}
+render();
+
+// Test hook: state for observation, watch-length control and a watch
+// fast-forward so harnesses can drive full runs without waiting out
+// every 1-second exposure. The real timing is verified in the browser.
+function snapshot() {
+  return { screen: S.screen, level: S.level, trailNum: S.trailNum,
+    trail: S.trail.slice(), shown: S.shown, placed: S.placed.slice(),
+    tray: S.tray.slice(), trailClean: S.trailClean, cleanCount: S.cleanCount,
+    longest: S.longest, wobble: S.wobble,
+    save: JSON.parse(JSON.stringify(save)) };
+}
+if (typeof window !== "undefined") {
+  window.__echo = {
+    state: snapshot,
+    setWatchMs: function (ms) { WATCH_MS = ms; },
+    finishWatch: function () { if (S.screen === "watch") { clearWatchTimer(); toRecall(); } }
+  };
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { getState: snapshot, startRun: startRun, tapTray: tapTray,
+    nextTrail: nextTrail, quitToHome: quitToHome, showHow: showHow,
+    setWatchMs: function (ms) { WATCH_MS = ms; },
+    finishWatch: function () { if (S.screen === "watch") { clearWatchTimer(); toRecall(); } } };
+}
+</script>
+</body>
+</html>
