@@ -143,7 +143,7 @@
 <div id="app"></div>
 <script>
 "use strict";
-/* Story Scramble - Day 4 build (issue #56).
+/* Story Scramble - Day 5 build (issue #56).
    Day 1: shell, screens and the full round loop.
    Day 2: the two-failed-checks offer, the Story Shelf with localStorage
    persistence, and the home-screen Start over reset.
@@ -159,8 +159,12 @@
    now plays all 5 of its stories in a shuffled order, so a game is 5
    rounds as the issue specifies, and the unlock rule can trigger by play
    for the first time - a strong player unlocks the next level after 2
-   qualifying games. The remaining 30 stories land on Day 5, taking the
-   pool to the full 45.
+   qualifying games.
+   Day 5: the remaining 30 stories, taking the pool to the full 45 (15
+   per level, 9 per topic). A game now draws 5 stories at random from
+   its level pool, so games stay 5 rounds and the Shelf reads "N of 45".
+   Apollo fix: the descent sentences now link ("As they dropped lower")
+   after the tester loop carried the weak ordering as an observation.
    No timer, no streak, no coins, no text input. */
 
 var STORIES = [
@@ -183,7 +187,7 @@ var STORIES = [
   { id:"apollo", level:2, topic:"Space", title:"Landing on the Moon",
     sentences:[
       "Apollo 11 dropped toward the Moon with only seconds of fuel left in its landing tank.",
-      "The computer kept flashing alarms, and the landing spot below was full of boulders.",
+      "As they dropped lower, the computer kept flashing alarms, and the landing spot below was full of boulders.",
       "Neil Armstrong took the controls and steered the lander past the rocks.",
       "The lander touched down softly on a flat patch of grey dust.",
       "Armstrong radioed back the words, 'The Eagle has landed.'"
@@ -294,6 +298,266 @@ var STORIES = [
       "Ever since, a fault in a computer has been called a bug."
     ],
     why:"The moth had to be found and removed before anyone could joke that a real bug had broken the computer." },
+  { id:"turtle", level:1, topic:"Animals", title:"The sea turtle's journey",
+    sentences:[
+      "A sea turtle drags herself up the beach at night and digs a hole in the sand.",
+      "She lays about a hundred soft white eggs in the hole and covers them over.",
+      "Weeks later, the eggs hatch, and the tiny turtles scramble out of the sand.",
+      "The hatchlings crawl down to the sea, and the waves carry them away."
+    ],
+    why:"The eggs have to be laid and hatch before the baby turtles can reach the sea." },
+  { id:"spider", level:1, topic:"Animals", title:"How a spider builds a web",
+    sentences:[
+      "A garden spider climbs to a branch and lets out a thread of silk.",
+      "The wind carries the thread across to another branch, and it sticks.",
+      "The spider walks back and forth along the thread, laying more silk to make a frame.",
+      "She spins a sticky spiral across the frame, and the web is ready to catch flies."
+    ],
+    why:"The frame has to be built before the spider can spin the spiral across it." },
+  { id:"penguin", level:1, topic:"Animals", title:"The penguin's egg",
+    sentences:[
+      "An emperor penguin mother lays an egg on the icy Antarctic ground.",
+      "The father penguin scoops the egg onto his feet and tucks it under a warm fold of skin.",
+      "The mother walks to the sea to feed while the father keeps the egg warm through the dark winter.",
+      "The egg hatches, and the mother returns just in time to feed the hungry chick."
+    ],
+    why:"The egg has to stay warm on the father's feet before it can hatch." },
+  { id:"bolt", level:1, topic:"Sport", title:"Usain Bolt's 100 metres",
+    sentences:[
+      "At the 2008 Beijing Olympics, Usain Bolt lined up for the 100-metre final.",
+      "The starting gun fired, and Bolt burst out of the blocks.",
+      "Halfway down the track, he pulled clear of the other sprinters.",
+      "He crossed the line in 9.69 seconds, a new world record, with his arms spread wide."
+    ],
+    why:"Bolt had to pull clear of the field before he could cross the line in record time." },
+  { id:"marathon", level:1, topic:"Sport", title:"Running a marathon",
+    sentences:[
+      "The marathon starts with thousands of runners packed together at the line.",
+      "The runners settle into a steady pace as the kilometres tick past.",
+      "Late in the race, tired legs slow, and the runners dig deep for the closing stretch.",
+      "The winner breaks the tape at the finish line, 42 kilometres from where the race began."
+    ],
+    why:"The runners have to cover all 42 kilometres before anyone can break the tape." },
+  { id:"swimturn", level:1, topic:"Sport", title:"The swimmer's turn",
+    sentences:[
+      "The swimmers dive in at the sound of the buzzer.",
+      "They power down the lane with strong arm strokes.",
+      "At the wall, each swimmer tucks and turns without stopping.",
+      "They sprint back to the finish and touch the wall to stop the clock."
+    ],
+    why:"The swimmers have to reach the wall and turn before they can sprint home." },
+  { id:"chocolate", level:1, topic:"How Things Work", title:"How chocolate is made",
+    sentences:[
+      "Farmers pick ripe cocoa pods from the trees and split them open.",
+      "The beans inside are left to dry in the sun.",
+      "The dried beans are roasted and ground into a thick paste.",
+      "Sugar and milk are mixed in, and the paste sets into chocolate bars."
+    ],
+    why:"The beans have to be dried and roasted before they can become chocolate." },
+  { id:"paper", level:1, topic:"How Things Work", title:"How paper is made",
+    sentences:[
+      "Workers chop trees into small chips of wood.",
+      "The chips are cooked into a soft pulp.",
+      "The pulp is spread thin and pressed flat to squeeze the water out.",
+      "The flat sheets dry into paper, ready to be cut and packed."
+    ],
+    why:"The wood has to become pulp before it can be pressed into sheets of paper." },
+  { id:"moonphases", level:1, topic:"Space", title:"How the Moon changes shape",
+    sentences:[
+      "The Sun shines on the Moon as it travels around the Earth.",
+      "As the Moon moves, we see a different amount of its sunlit side.",
+      "The lit part seems to grow from a thin crescent to a round full Moon.",
+      "It shrinks back to a crescent again as the Moon keeps moving around the Earth."
+    ],
+    why:"The Moon has to move around the Earth before we can see its lit side change." },
+  { id:"pisa", level:1, topic:"Weird History", title:"Why the tower in Pisa leans",
+    sentences:[
+      "Builders in Pisa started work on a tall bell tower in 1173.",
+      "The soft ground under one side of the tower began to sink as the tower grew.",
+      "The builders tried to straighten the tower by making the upper floors taller on one side.",
+      "The tower kept its lean, and today it is famous for it."
+    ],
+    why:"The ground had to sink before the builders could try to straighten the tower." },
+  { id:"inky", level:2, topic:"Animals", title:"Inky the octopus escapes",
+    sentences:[
+      "Inky the octopus lived in a tank at an aquarium in New Zealand.",
+      "One night, the lid of his tank was left slightly open.",
+      "Inky squeezed his soft body through the gap and slid across the floor.",
+      "He found a drainpipe leading down to the sea.",
+      "He slipped down the pipe and swam away, and keepers found his empty tank in the morning."
+    ],
+    why:"Inky had to find the gap and the drainpipe before he could slip away to the sea." },
+  { id:"rocket", level:2, topic:"Space", title:"How a rocket launches",
+    sentences:[
+      "A rocket stands on the launch pad with its engines pointed down.",
+      "The engines roar to life, and a cloud of fire and smoke rolls across the pad.",
+      "The rocket lifts slowly off the pad and climbs into the sky.",
+      "As the fuel runs low, the empty lower stage drops away and falls back to Earth.",
+      "The upper stage keeps pushing until the spacecraft is circling the Earth in orbit."
+    ],
+    why:"The rocket has to leave the pad and drop its empty stage before it can reach orbit." },
+  { id:"perseverance", level:2, topic:"Space", title:"Landing a rover on Mars",
+    sentences:[
+      "The Perseverance rover travelled to Mars tucked inside a protective capsule.",
+      "The capsule plunged into the thin Martian air, and a heat shield took the burning heat.",
+      "A huge parachute opened and slowed the capsule as it dropped toward the ground.",
+      "A rocket-powered crane lowered the rover gently onto the surface on cables.",
+      "The rover rolled away on its six wheels and began to explore the red planet."
+    ],
+    why:"The rover had to be slowed by the parachute and lowered by the crane before it could roll away." },
+  { id:"eclipse", level:2, topic:"Space", title:"The day the Sun disappeared",
+    sentences:[
+      "The Moon drifts between the Earth and the Sun.",
+      "The Moon's shadow falls on the Earth, and daylight starts to fade.",
+      "Birds grow quiet as the sky darkens in the middle of the day.",
+      "For a few minutes, the Sun is hidden, and its glowing edge rings the dark Moon.",
+      "The Moon drifts on, and sunlight floods back across the land."
+    ],
+    why:"The Moon has to slide in front of the Sun before its shadow can darken the day." },
+  { id:"leicester", level:2, topic:"Sport", title:"Leicester win the league",
+    sentences:[
+      "At the start of the season, few people tipped Leicester City to win the English football league.",
+      "Week after week, the team kept winning, and the doubters ran out of excuses.",
+      "Their rivals dropped points, and Leicester pulled clear at the top of the table.",
+      "With two games still to play, their nearest rivals could no longer catch them.",
+      "Leicester lifted the trophy, and their fans sang in the streets all night."
+    ],
+    why:"Leicester had to stay top until their rivals could no longer catch them." },
+  { id:"tour", level:2, topic:"Sport", title:"The yellow jersey",
+    sentences:[
+      "The Tour de France is a bike race across France that lasts three weeks.",
+      "After each day's racing, the rider with the quickest total time pulls on the yellow jersey.",
+      "Rivals attack the yellow jersey on the steep mountain climbs, trying to steal time.",
+      "Once the mountain stages are done, the sprinters chase stage wins on the flat roads while the leader guards his time.",
+      "On the closing day, the riders roll into Paris together, and the leader keeps the yellow jersey to win the race."
+    ],
+    why:"The leader has to survive the mountains and the sprints before he can keep the yellow jersey in Paris." },
+  { id:"camera", level:2, topic:"How Things Work", title:"How a camera takes a photo",
+    sentences:[
+      "Light from the scene passes through the lens of a camera.",
+      "The lens bends the light and focuses it onto a sensor at the back.",
+      "The sensor turns the light into tiny electrical signals.",
+      "A small computer inside the camera turns the signals into a picture made of dots.",
+      "The picture is saved onto a card, ready to be shown on a screen."
+    ],
+    why:"The light has to be focused and turned into signals before the camera can save a picture." },
+  { id:"rain", level:2, topic:"How Things Work", title:"How rain is made",
+    sentences:[
+      "The Sun warms the sea, and water rises into the sky as invisible vapour.",
+      "High up, the vapour cools and gathers into tiny drops that form clouds.",
+      "The drops bump together and grow heavier inside the cloud.",
+      "When the drops get too heavy to float, they fall as rain.",
+      "The rain soaks into the ground or runs back to the sea, and the cycle starts again."
+    ],
+    why:"The water has to rise, cool and grow heavy before it can fall as rain." },
+  { id:"firelondon", level:2, topic:"Weird History", title:"The Great Fire of London",
+    sentences:[
+      "In 1666, a small fire started in a bakery in Pudding Lane, London.",
+      "The dry summer had left the wooden houses ready to burn, and a strong wind pushed the flames along.",
+      "The fire raced from street to street, and people fled with whatever they could carry.",
+      "Soldiers pulled down houses to make gaps the fire could not jump across.",
+      "After four days, the fire burned out, and London began to rebuild in brick and stone."
+    ],
+    why:"The fire had to spread through the wooden city before the gaps could stop it and the rebuilding could begin." },
+  { id:"eiffel", level:2, topic:"Weird History", title:"The tower that stayed up",
+    sentences:[
+      "For the 1889 World's Fair in Paris, engineers planned a tower of iron taller than anything built before.",
+      "Workers riveted iron pieces together, floor by floor, until the tower stood 300 metres tall.",
+      "When the tower was finished, some people in Paris called it ugly and wanted it pulled down.",
+      "The fair ended, but the tower stayed up because it was useful for sending radio signals.",
+      "Today the tower is the most visited landmark in Paris, and nobody wants it pulled down."
+    ],
+    why:"The tower had to be built and kept for radio before it could become the symbol of Paris." },
+  { id:"wolves", level:3, topic:"Animals", title:"How wolves changed a river",
+    sentences:[
+      "Wolves were brought back to Yellowstone National Park in the 1990s after being gone for decades.",
+      "The deer began to avoid the valleys where wolves hunted, and stopped eating the young trees there.",
+      "The trees grew tall along the riverbanks, and their roots held the soil firm.",
+      "Birds and beavers returned to the shady banks, and the beavers built dams.",
+      "The dams slowed the rivers, and the whole valley changed shape."
+    ],
+    why:"The wolves had to change where the deer grazed before the trees, the beavers and the rivers could follow." },
+  { id:"apollo13", level:3, topic:"Space", title:"Apollo 13 comes home",
+    sentences:[
+      "Apollo 13 was on its way to the Moon when an oxygen tank exploded in the service module.",
+      "The blast knocked out the power and air the astronauts needed to breathe.",
+      "The crew moved into the small lunar lander, which became their lifeboat for the trip home.",
+      "Back on Earth, engineers worked out how to fit a square filter into a round hole with the things on board.",
+      "The crew splashed down safely in the Pacific Ocean, cold and tired but alive."
+    ],
+    why:"The explosion had to force the crew into the lander before the engineers' fix could bring them home." },
+  { id:"ingenuity", level:3, topic:"Space", title:"The little helicopter on Mars",
+    sentences:[
+      "The air on Mars is so thin that a helicopter's blades must spin far faster than on Earth to lift anything.",
+      "Engineers built Ingenuity, a tiny helicopter with wide blades, and tucked it under the Perseverance rover.",
+      "The rover set Ingenuity down on the red ground and drove away to a safe distance.",
+      "Ingenuity spun up its blades and rose into the thin air for a short hop.",
+      "It flew 72 times over nearly three years, far longer than anyone had planned."
+    ],
+    why:"The thin air had to shape the helicopter before it could fly at all." },
+  { id:"fosbury", level:3, topic:"Sport", title:"The jump that changed jumping",
+    sentences:[
+      "For years, high jumpers cleared the bar face-down, rolling over it belly-down.",
+      "Dick Fosbury, a tall American teenager, found that way awkward, and began trying something odd.",
+      "He ran at the bar in a curve, turned his back to it, and arched over the bar backwards.",
+      "At the 1968 Mexico Olympics, he cleared 2.24 metres with the strange jump and won the gold medal.",
+      "Within a few years, almost every high jumper in the world was jumping the same way."
+    ],
+    why:"Fosbury had to win with the strange jump before other jumpers would copy it." },
+  { id:"miracle", level:3, topic:"Sport", title:"The Miracle on Ice",
+    sentences:[
+      "The 1980 United States Olympic ice hockey team was made of college players, none of them professionals.",
+      "Their opponents in the medal round were the Soviet Union, a team that had won nearly every big tournament for years.",
+      "The young Americans kept the score close, and the game was tied with minutes to go.",
+      "Their captain scored the winning goal, and the crowd roared so loudly the arena shook.",
+      "The team went on to beat Finland and win the gold medal, in a game still called the Miracle on Ice."
+    ],
+    why:"The young team had to stay close against the Soviets before the winning goal could matter." },
+  { id:"fridge", level:3, topic:"How Things Work", title:"How a fridge keeps food cold",
+    sentences:[
+      "A fridge does not make cold; it moves heat from inside the box to outside it.",
+      "A liquid called refrigerant flows through pipes and soaks up heat from the food.",
+      "A pump squeezes the warmed liquid, and it gives off its heat at the back of the fridge.",
+      "The cooled liquid flows back inside, ready to soak up more heat.",
+      "The cycle repeats all day, and the food stays cold."
+    ],
+    why:"The heat has to be carried out of the box before the inside can stay cold." },
+  { id:"vaccine", level:3, topic:"How Things Work", title:"How a vaccine trains your body",
+    sentences:[
+      "A vaccine holds a harmless piece of a germ, too weak to make you ill.",
+      "Your body spots the piece and learns to recognise it as an invader.",
+      "Your body makes defenders, called antibodies, that know exactly how to fight that germ.",
+      "The defenders stay on guard, so the real germ gets beaten fast if it ever shows up.",
+      "That is why a quick jab can protect you from a disease for years."
+    ],
+    why:"The body has to meet the harmless piece before it can learn to beat the real germ." },
+  { id:"rosetta", level:3, topic:"Weird History", title:"The stone that unlocked Egypt",
+    sentences:[
+      "For hundreds of years, nobody could read the picture writing of ancient Egypt.",
+      "In 1799, French soldiers digging a fort in Egypt found a heavy stone carved with the same message in three kinds of writing.",
+      "One of the three was ancient Greek, which scholars could already read.",
+      "A young Frenchman named Jean-Francois Champollion matched the Greek words to the picture signs, sign by sign.",
+      "In 1822, he announced that he could read the picture writing, and Egypt's old stories opened up again."
+    ],
+    why:"The stone had to carry the same message in a known language before anyone could unlock the picture writing." },
+  { id:"printing", level:3, topic:"Weird History", title:"The press that put books everywhere",
+    sentences:[
+      "Before the printing press, every book had to be copied out by hand, so books were rare and costly.",
+      "In the 1450s, Johannes Gutenberg built a press that stamped pages with reusable metal letters.",
+      "A printer could turn out hundreds of copies of a book in the time a scribe copied one.",
+      "Books became cheap enough for ordinary people to buy, and new ideas travelled fast.",
+      "Within fifty years, presses across Europe had printed millions of books."
+    ],
+    why:"Books had to become quick to copy before they could become cheap enough for everyone." },
+  { id:"petrov", level:3, topic:"Weird History", title:"The man who did nothing - and saved the world",
+    sentences:[
+      "In 1983, at the height of the Cold War, the Soviet Union and the United States both kept nuclear missiles ready.",
+      "One night, an alarm sounded in a Soviet bunker, warning that enemy missiles were on their way.",
+      "The officer on duty, Stanislav Petrov, had to decide whether the warning was real.",
+      "He trusted his gut and the machines around him, and decided the alarm was a false one.",
+      "He was right - the satellites had mistaken sunlight on clouds for missile fire, and no missiles were ever launched."
+    ],
+    why:"Petrov had to hold his nerve and doubt the alarm before the false warning could be found out." },
 ];
 
 var LEVEL_NAMES = { 1:"Story Starter", 2:"Story Sorter", 3:"Story Sleuth" };
@@ -344,9 +608,9 @@ function addToShelf(id){
 /* Unlock rule, exactly as the issue states it: 2 games at a level with at
    least 3 of 5 stories solved on the first check open the next level.
    Returns the level just opened, or 0. Levels never drop, so this only
-   ever moves unlocked up. Since Day 4 each level holds 5 stories, so a
-   full 5-round game can reach 3 first-try solves and the rule can
-   trigger by play. */
+   ever moves unlocked up. Since Day 5 each level holds 15 stories and
+   a game draws 5 of them, so a full 5-round game can reach 3 first-try
+   solves and the rule can trigger by play. */
 function recordGameResult(level, firstTry){
   var key = String(level);
   if (typeof SAVE.best[key] !== "number" || firstTry > SAVE.best[key]) SAVE.best[key] = firstTry;
@@ -415,7 +679,10 @@ function startGame(level, mode){
   if (!pool.length) return;
   S.resetArmed = false;
   S.level = SEL.level; S.mode = SEL.mode;
-  S.pool = shuffle(pool);
+  /* Day 5: each level holds 15 stories, so a game draws 5 at random
+     from its level pool - games stay 5 rounds, no story repeats in a
+     session, and the pool stays fresh across games. */
+  S.pool = shuffle(pool).slice(0, 5);
   S.round = 0; S.firstTry = 0; S.rebuilt = 0; S.recorded = false; S.unlockedNow = 0;
   startRound();
 }
