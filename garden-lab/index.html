@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garden Lab - Mind Vault</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif; background: #FFE45E; color: #161513; }
+  #app { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 44px; margin: 8px 0 0; letter-spacing: 1px; text-transform: uppercase; }
+  h2 { font-size: 26px; margin: 6px 0 10px; }
+  p { font-size: 18px; line-height: 1.45; margin: 8px 0; }
+  .tagline { font-size: 20px; font-weight: bold; margin: 4px 0 2px; }
+  .subline { font-size: 17px; margin: 2px 0 14px; }
+  .card { background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 16px; margin: 14px 0; }
+  .sticker { display: inline-block; background: #FF5DA2; color: #fff; border: 3px solid #161513; border-radius: 999px; padding: 4px 14px; font-weight: bold; font-size: 16px; transform: rotate(-2deg); box-shadow: 3px 3px 0 #161513; }
+  .sticker.teal { background: #2EC4B6; }
+  .sticker.green { background: #58B368; }
+  .btn { display: inline-block; min-height: 52px; min-width: 52px; padding: 12px 22px; font-size: 20px; font-weight: bold; font-family: inherit; color: #161513; background: #FF5DA2; border: 3px solid #161513; border-radius: 12px; box-shadow: 4px 4px 0 #161513; cursor: pointer; margin: 6px 6px 6px 0; }
+  .btn.teal { background: #2EC4B6; }
+  .btn.green { background: #58B368; }
+  .btn.plain { background: #fff; }
+  .btn.small { min-height: 48px; font-size: 17px; padding: 10px 16px; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  @media (hover:hover) {
+    .btn:hover { filter: brightness(1.07); }
+    .actioncard:hover { filter: brightness(1.04); }
+  }
+  .levelcard { background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 14px 16px; margin: 12px 0; }
+  .levelcard.locked { background: #E8E4D8; color: #6B675E; box-shadow: 5px 5px 0 #9A948A; }
+  .levelcard h3 { margin: 0 0 4px; font-size: 22px; }
+  .levelcard p { margin: 4px 0; font-size: 17px; }
+  .howpanel { background: #FFF8D6; border: 3px solid #161513; border-radius: 12px; padding: 12px 14px; margin: 10px 0; box-shadow: 4px 4px 0 #161513; }
+  .howpanel h3 { margin: 0 0 4px; font-size: 20px; }
+  .howpanel p { margin: 2px 0; font-size: 17px; }
+  .bignum { font-size: 30px; font-weight: bold; }
+  .centre { text-align: center; }
+  .quiet { font-size: 15px; color: #5A554C; }
+  .quitlink { background: none; border: none; font-family: inherit; font-size: 16px; color: #5A554C; text-decoration: underline; cursor: pointer; padding: 10px; min-height: 44px; }
+  .garden { border: 3px solid #161513; border-radius: 14px; overflow: hidden; box-shadow: 5px 5px 0 #161513; margin: 12px 0; }
+  .sky { background: #BFE8FF; padding: 10px 12px 4px; text-align: center; }
+  .sproutrow { font-size: 56px; line-height: 1.1; letter-spacing: 6px; }
+  .sproutrow.small { font-size: 38px; opacity: 0.75; }
+  .sproutrow.big { font-size: 68px; }
+  .weedrow { font-size: 30px; line-height: 1; letter-spacing: 4px; min-height: 34px; }
+  .soilstrip { padding: 12px; text-align: center; font-weight: bold; font-size: 20px; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,0.35); }
+  .soilstrip.dry { background: #D9A066; }
+  .soilstrip.damp { background: #7A4A21; }
+  .soilstrip.soaked { background: #4A2E14; }
+  .weathercard { background: #FFF8D6; border: 3px solid #161513; border-radius: 12px; padding: 12px 14px; margin: 10px 0; box-shadow: 4px 4px 0 #161513; text-align: center; }
+  .weathercard .wicon { font-size: 52px; line-height: 1; }
+  .weathercard .wlabel { font-size: 24px; font-weight: bold; margin: 4px 0 0; }
+  .actioncard { display: block; width: 100%; text-align: left; background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 14px 16px; margin: 12px 0; cursor: pointer; font-family: inherit; color: #161513; min-height: 64px; }
+  .actioncard.picked { background: #CDEFEA; border-width: 4px; }
+  .actioncard h3 { margin: 0 0 4px; font-size: 22px; }
+  .actioncard p { margin: 2px 0; font-size: 17px; }
+  .predbtn { display: block; width: 100%; min-height: 60px; font-size: 22px; font-weight: bold; font-family: inherit; color: #161513; background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; cursor: pointer; margin: 12px 0; padding: 12px; }
+  .predbtn.picked { background: #CDEFEA; border-width: 4px; }
+  .nightsky { background: #1D2A4A; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 24px 12px; text-align: center; color: #fff; margin: 12px 0; min-height: 220px; }
+  .nightsky .moon { font-size: 64px; line-height: 1; animation: bob 2.2s ease-in-out infinite; }
+  .nightsky .stars { font-size: 26px; letter-spacing: 10px; margin: 8px 0; }
+  .nightsky .nweather { font-size: 56px; line-height: 1.1; animation: bob 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .lessoncard { background: #FFF8D6; border: 3px solid #161513; border-radius: 12px; padding: 12px 14px; margin: 10px 0; box-shadow: 4px 4px 0 #161513; }
+  .lessoncard h3 { margin: 0 0 4px; font-size: 19px; }
+  .lessoncard p { margin: 2px 0; font-size: 17px; }
+  .snapshot { font-size: 20px; font-weight: bold; text-align: center; margin: 8px 0; }
+  .talkit { font-size: 18px; font-weight: bold; text-align: center; margin: 10px 0; }
+  .dayhead { font-size: 22px; font-weight: bold; text-align: center; margin: 6px 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Garden Lab - Mind Vault Week 2 game 3 (#58), Day 1 build.
+// Look after one small garden for 5 days. You pick ONE action each
+// day, and the effect shows TOMORROW, not today - that delay is the
+// whole game: today shows up tomorrow.
+// Day 1 scope: shell plus screens plus the full 5-day loop at Level 1
+// (Sprout Keeper - soil and weeds only, no bugs; Sunny / Cloudy /
+// Rain, forecast always right) with 3 sample weather cards. Day 2
+// lands the full 12-card weather pool and the Garden Journal kept
+// across games; Day 3 lands Level 2 (bugs, birds, Windy) and the
+// unlock rule; Day 4 lands Level 3 (shade, plant, mulch, surprises).
+// The Journal in this Day 1 build shows this game's lesson cards;
+// keeping them across games lands Day 2.
+var SOIL = ["Dry", "Damp", "Soaked"];
+var WEEDS = ["Few", "Many"];
+var SPROUTS = ["Struggling", "Growing", "Thriving"];
+// Day 1 weather pool: the 3 sample cards. Level 1 forecasts are
+// always right - the overnight weather is the forecast.
+var WEATHER = [
+  { id: "sunny", label: "Sunny", icon: "☀️", soilDelta: -1 },
+  { id: "cloudy", label: "Cloudy", icon: "☁️", soilDelta: 0 },
+  { id: "rain", label: "Rain", icon: "🌧️", soilDelta: 1 }
+];
+function weatherById(id) {
+  for (var i = 0; i < WEATHER.length; i++) if (WEATHER[i].id === id) return WEATHER[i];
+  return WEATHER[0];
+}
+var ACTIONS = [
+  { id: "water", label: "Water it", blurb: "Give the soil a drink." },
+  { id: "weed", label: "Weed it", blurb: "Pull the weeds out." },
+  { id: "leave", label: "Leave it be", blurb: "Let the garden do its thing tonight." }
+];
+var LEVELS = [
+  { name: "Sprout Keeper", blurb: "Soil and weeds only. Sunny, Cloudy and Rain nights, and the forecast is always right." },
+  { name: "Bug Watch", blurb: "Adds bugs and Windy nights, plus Pick off bugs and Feed the birds.",
+    openRule: "Finish 2 games at Sprout Keeper with 3 of 5 predictions right in each game to open this level." },
+  { name: "Garden Keeper", blurb: "Adds Add shade, Plant more and Add mulch, plus weather surprises.",
+    openRule: "Finish 2 games at Bug Watch with 3 of 5 predictions right in each game to open this level." }
+];
+var DAYS_PER_GAME = 5;
+var NIGHT_WAIT_MS = 2500;
+
+function loadSave() {
+  var d = { unlocked: 1, best: { "1": 0, "2": 0, "3": 0 }, lastWeather: [] };
+  try {
+    var raw = localStorage.getItem("gardenLabSaveV1");
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && typeof s.unlocked === "number" && s.unlocked >= 1 && s.unlocked <= 3) d.unlocked = s.unlocked;
+      if (s && s.best) {
+        [1, 2, 3].forEach(function (l) { if (typeof s.best[String(l)] === "number" && s.best[String(l)] >= 0) d.best[String(l)] = s.best[String(l)]; });
+      }
+      if (s && s.lastWeather && s.lastWeather.length === DAYS_PER_GAME) d.lastWeather = s.lastWeather.slice();
+    }
+  } catch (e) { /* corrupt save starts fresh */ }
+  return d;
+}
+function persistSave() {
+  try { localStorage.setItem("gardenLabSaveV1", JSON.stringify(save)); } catch (e) { /* storage unavailable, play on */ }
+}
+var save = loadSave();
+
+function freshState() {
+  return { screen: "home", level: 1, day: 1,
+    soil: 1, weeds: 0, sprouts: 1,
+    weatherSeq: [], action: null, prediction: null,
+    correctCount: 0, lessons: [], reveal: null,
+    nightReady: false, nightWait: null };
+}
+var S = freshState();
+
+function shuffle(a) {
+  var arr = a.slice();
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function drawWeatherSeq() {
+  // Five nights, drawn from the 3 sample cards. A fresh game never
+  // repeats the last game's 5-night sequence.
+  var seq = [];
+  var tries = 0;
+  do {
+    seq = [];
+    for (var i = 0; i < DAYS_PER_GAME; i++) seq.push(WEATHER[Math.floor(Math.random() * WEATHER.length)].id);
+    tries++;
+  } while (tries < 50 && save.lastWeather.length === DAYS_PER_GAME && seq.join(",") === save.lastWeather.join(","));
+  return seq;
+}
+function clearNightWait() {
+  if (S.nightWait !== null) { clearTimeout(S.nightWait); S.nightWait = null; }
+}
+function snapshotLine() {
+  return "Soil is " + SOIL[S.soil] + ", weeds are " + WEEDS[S.weeds] + ", sprouts are " + SPROUTS[S.sprouts] + ".";
+}
+function pickerFor(day) {
+  // Day 1 child, Day 2 adult, and so on - the pair swaps who picks.
+  return (day % 2 === 1) ? "Child" : "Adult";
+}
+
+function startRun(level) {
+  if (level > save.unlocked) return;
+  clearNightWait();
+  S = freshState();
+  S.level = level;
+  S.weatherSeq = drawWeatherSeq();
+  // The drawn sequence is the last game played, finished or not - a
+  // fresh game never repeats the 5-night sequence of the game before
+  // it, even if that game was quit part-way.
+  save.lastWeather = S.weatherSeq.slice();
+  persistSave();
+  S.screen = "day";
+  render();
+}
+function pickAction(id) {
+  if (S.screen !== "day") return;
+  S.action = id;
+  render();
+}
+function confirmAction() {
+  if (S.screen !== "day" || !S.action) return;
+  S.screen = "predict";
+  render();
+}
+function pickPrediction(p) {
+  if (S.screen !== "predict") return;
+  S.prediction = p;
+  S.screen = "night";
+  S.nightReady = false;
+  render();
+  clearNightWait();
+  S.nightWait = setTimeout(function () {
+    if (S.screen === "night") { S.nightReady = true; render(); }
+  }, NIGHT_WAIT_MS);
+}
+// Overnight, in this order: apply the action, then apply the
+// overnight weather, then work out the sprouts. The prediction is
+// judged on the sprout step change only.
+function resolveNight() {
+  var soilBefore = S.soil, weedsBefore = S.weeds, sproutsBefore = S.sprouts;
+  var w = weatherById(S.weatherSeq[S.day - 1]);
+  // Action first.
+  if (S.action === "water") S.soil = Math.min(2, S.soil + 1);
+  else if (S.action === "weed") S.weeds = 0;
+  // Weather on soil.
+  S.soil = Math.max(0, Math.min(2, S.soil + w.soilDelta));
+  // Judgement call, recorded on #58: the design doc's rules table
+  // never says what makes weeds Many, yet Weed it is a Level 1 action
+  // and weeds start Few - so rain feeds the weeds. A rainy night sets
+  // weeds to Many, and the reveal sentence always names it.
+  var weedsGrew = false;
+  if (w.id === "rain" && S.weeds === 0) { S.weeds = 1; weedsGrew = true; }
+  // Sprouts last. The step is the actual movement - a sprout already
+  // at the floor or the top stays put, so "About the same" is the
+  // right call there, per the issue's judgement rule.
+  var sproutDelta = 0;
+  if (S.soil === 0 || S.soil === 2) S.sprouts = Math.max(0, S.sprouts - 1);
+  else if (S.soil === 1 && S.weeds === 0) S.sprouts = Math.min(2, S.sprouts + 1);
+  sproutDelta = S.sprouts - sproutsBefore;
+  var right = (sproutDelta > 0 && S.prediction === "better") ||
+    (sproutDelta < 0 && S.prediction === "worse") ||
+    (sproutDelta === 0 && S.prediction === "same");
+  if (right) S.correctCount++;
+  var sentence = revealSentence(w, soilBefore, weedsBefore, sproutsBefore, sproutDelta, weedsGrew);
+  var lesson = lessonFor(S.action, w.id);
+  S.reveal = { weather: w, soilBefore: soilBefore, weedsBefore: weedsBefore,
+    sproutsBefore: sproutsBefore, sproutDelta: sproutDelta, right: right,
+    sentence: sentence, lesson: lesson, weedsGrew: weedsGrew };
+  S.lessons.push({ day: S.day, text: lesson });
+  S.screen = "reveal";
+  render();
+}
+function revealSentence(w, soilBefore, weedsBefore, sproutsBefore, sproutDelta, weedsGrew) {
+  var actionBit = S.action === "water" ? "You watered yesterday"
+    : S.action === "weed" ? "You weeded yesterday" : "You left the garden be yesterday";
+  var weatherBit = w.id === "sunny" ? "and the sun shone overnight"
+    : w.id === "cloudy" ? "and it stayed cloudy overnight" : "and it rained overnight";
+  var soilBit;
+  if (S.soil > soilBefore) soilBit = "the soil is wetter now";
+  else if (S.soil < soilBefore) soilBit = "the soil dried out a step";
+  else soilBit = "the soil stayed " + SOIL[S.soil].toLowerCase();
+  var sproutBit;
+  if (sproutDelta > 0) sproutBit = "the sprouts are doing better";
+  else if (sproutDelta < 0) sproutBit = "the sprouts are struggling a little";
+  else sproutBit = "the sprouts stayed just as they were";
+  var weedsBit = weedsGrew ? " and the weeds came back with the rain" : "";
+  return actionBit + " " + weatherBit + ", so " + soilBit + " - " + sproutBit + weedsBit + ".";
+}
+var LESSONS = {
+  "water|sunny": "Day {d} - Water + sun = drier soil by morning. Water helps, the sun still dries.",
+  "water|cloudy": "Day {d} - Water + cloud = damp soil. A quiet night keeps the water in.",
+  "water|rain": "Day {d} - Water + rain = soaked soil. Check the sky before you water.",
+  "weed|sunny": "Day {d} - Weeding + sun = tidy bed, drier soil. Weeds gone, the sun still dries.",
+  "weed|cloudy": "Day {d} - Weeding on a cloudy night keeps the bed tidy and the soil steady.",
+  "weed|rain": "Day {d} - Weeding + rain = the weeds came back. Rain feeds weeds as well as sprouts.",
+  "leave|sunny": "Day {d} - Leaving it be on a sunny night dries the soil. Doing nothing is still a choice.",
+  "leave|cloudy": "Day {d} - Leaving it be on a cloudy night changes nothing. Some nights just hold still.",
+  "leave|rain": "Day {d} - Leaving it be on a rainy night soaks the soil and feeds the weeds."
+};
+function lessonFor(action, weatherId) {
+  var t = LESSONS[action + "|" + weatherId] || "Day {d} - Today showed up tomorrow.";
+  return t.replace("{d}", String(S.day));
+}
+function seeMorning() {
+  if (S.screen !== "night" || !S.nightReady) return;
+  clearNightWait();
+  resolveNight();
+}
+function nextDay() {
+  if (S.screen !== "reveal") return;
+  if (S.day >= DAYS_PER_GAME) { finishRun(); return; }
+  S.day++;
+  S.action = null;
+  S.prediction = null;
+  S.reveal = null;
+  S.nightReady = false;
+  S.screen = "day";
+  render();
+}
+function finishRun() {
+  if (S.correctCount > (save.best[String(S.level)] || 0)) {
+    save.best[String(S.level)] = S.correctCount;
+  }
+  persistSave();
+  S.screen = "results";
+  render();
+}
+function quitToHome() {
+  clearNightWait();
+  S = freshState();
+  render();
+}
+function showHow() { S.screen = "how"; render(); }
+function showJournal() { S.screen = "journal"; render(); }
+function backFromJournal() {
+  // From home, the Journal opens over home; from results, over results.
+  S.screen = S.lessons.length > 0 && S.day >= DAYS_PER_GAME ? "results" : "home";
+  render();
+}
+
+function gardenPicture() {
+  var sproutCls = S.sprouts === 0 ? "sproutrow small" : S.sprouts === 2 ? "sproutrow big" : "sproutrow";
+  var sproutIcons = S.sprouts === 0 ? "🌱" : S.sprouts === 1 ? "🌱 🌱 🌱" : "🌻 🌻 🌻";
+  var weedIcons = S.weeds === 1 ? "🌿 🌿 🌿" : "🌿";
+  var soilCls = S.soil === 0 ? "dry" : S.soil === 2 ? "soaked" : "damp";
+  return "<div class='garden'><div class='sky'><div class='" + sproutCls + "'>" + sproutIcons + "</div>" +
+    "<div class='weedrow'>" + weedIcons + "</div></div>" +
+    "<div class='soilstrip " + soilCls + "'>Soil: " + SOIL[S.soil] + "</div></div>";
+}
+function levelCard(l) {
+  var lvl = LEVELS[l - 1];
+  var best = save.best[String(l)] || 0;
+  var bestLine = best > 0 ? "Best so far: " + best + " of 5 predictions right." : "Best so far: not yet - play a game!";
+  if (l <= save.unlocked) {
+    return "<div class='levelcard'><h3>Level " + l + " - " + lvl.name + "</h3>" +
+      "<p>" + lvl.blurb + "</p>" +
+      "<p>" + bestLine + "</p>" +
+      "<button class='btn teal' onclick=\"startRun(" + l + ")\">Play " + lvl.name + "</button></div>";
+  }
+  return "<div class='levelcard locked'><h3>Level " + l + " - " + lvl.name + " (locked)</h3>" +
+    "<p>" + lvl.blurb + "</p>" +
+    "<p>" + lvl.openRule + "</p>" +
+    "<p>" + bestLine + "</p></div>";
+}
+function renderHome() {
+  return "<h1>Garden Lab</h1>" +
+    "<p class='tagline'>Practise looking after a garden where today shows up tomorrow.</p>" +
+    "<p class='subline'>Pick one action each day, guess what tomorrow brings, then see the morning and learn why.</p>" +
+    "<p><span class='sticker'>5 days a game</span> <span class='sticker teal'>Two heads, one garden</span></p>" +
+    "<button class='btn' onclick=\"showHow()\">How to play</button> " +
+    "<button class='btn plain' onclick=\"showJournal()\">Garden Journal</button>" +
+    levelCard(1) + levelCard(2) + levelCard(3) +
+    "<p class='quiet'>Garden Lab is a Mind Vault game. It is a game for practising what happens tomorrow when you do something today. It does not claim to teach systems thinking as a formal subject, improve school results, or transfer to real-world decisions without further learning.</p>";
+}
+function renderHow() {
+  return "<h2>How to play</h2>" +
+    "<div class='howpanel'><h3>1. Pick one action</h3><p>Each morning you see the garden as it is now. Pick ONE action for today - water it, weed it, or leave it be - then tap Do it. Talk it out before you tap.</p></div>" +
+    "<div class='howpanel'><h3>2. Predict tomorrow</h3><p>Will the sprouts be better or worse tomorrow? Better, About the same, or Worse - one joint vote, both of you agree before you tap. Talk it out before you tap.</p></div>" +
+    "<div class='howpanel'><h3>3. See the morning</h3><p>Night falls and the weather plays out. Tap See the morning when you are ready, and the garden shows you what happened - one plain sentence, always naming what you did and what the weather did. Every morning adds one lesson card to your Garden Journal.</p></div>" +
+    "<p>Gardens, cooking, saving pocket money - lots of real things work like this garden: today shows up tomorrow.</p>" +
+    "<p>A game for practising what happens tomorrow when you do something today.</p>" +
+    "<button class='btn teal' onclick=\"quitToHome()\">Got it - back home</button>";
+}
+function renderDay() {
+  var w = weatherById(S.weatherSeq[S.day - 1]);
+  var cards = ACTIONS.map(function (a) {
+    var cls = "actioncard" + (S.action === a.id ? " picked" : "");
+    return "<button class='" + cls + "' onclick=\"pickAction('" + a.id + "')\"><h3>" + a.label + "</h3><p>" + a.blurb + "</p></button>";
+  }).join("");
+  return "<p class='dayhead'>Day " + S.day + " of " + DAYS_PER_GAME + " - " + pickerFor(S.day) + "'s pick</p>" +
+    gardenPicture() +
+    "<p class='snapshot'>" + snapshotLine() + "</p>" +
+    "<div class='weathercard'><div class='wicon'>" + w.icon + "</div><p class='wlabel'>Tonight: " + w.label + "</p><p class='quiet'>The forecast at Sprout Keeper is always right.</p></div>" +
+    "<p class='talkit'>Talk it out before you tap - pick ONE action for today.</p>" +
+    cards +
+    "<div class='centre'><button class='btn teal' id='doit' onclick=\"confirmAction()\"" + (S.action ? "" : " disabled") + ">Do it</button></div>" +
+    "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
+}
+function renderPredict() {
+  var preds = [
+    { id: "better", label: "Better" },
+    { id: "same", label: "About the same" },
+    { id: "worse", label: "Worse" }
+  ];
+  var btns = preds.map(function (p) {
+    return "<button class='predbtn' onclick=\"pickPrediction('" + p.id + "')\">" + p.label + "</button>";
+  }).join("");
+  return "<p class='dayhead'>Day " + S.day + " of " + DAYS_PER_GAME + " - what happens tomorrow?</p>" +
+    gardenPicture() +
+    "<p class='snapshot'>" + snapshotLine() + "</p>" +
+    "<p class='talkit'>Talk it out before you tap - one joint vote, both agree first.</p>" +
+    "<p class='centre'>Will the sprouts be better or worse tomorrow?</p>" +
+    btns +
+    "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
+}
+function renderNight() {
+  var w = weatherById(S.weatherSeq[S.day - 1]);
+  var btn = S.nightReady
+    ? "<button class='btn teal' onclick=\"seeMorning()\">See the morning</button>"
+    : "<p class='quiet' style='color:#BFD0FF'>Night is falling...</p>";
+  return "<p class='dayhead'>Night " + S.day + " of " + DAYS_PER_GAME + "</p>" +
+    "<div class='nightsky'><div class='moon'>🌙</div><div class='stars'>✦ ✧ ✦ ✧ ✦</div>" +
+    "<div class='nweather'>" + w.icon + "</div><p>Tonight: " + w.label + "</p></div>" +
+    "<p class='centre'>The night plays out - take your time, nothing here is rushed.</p>" +
+    "<div class='centre'>" + btn + "</div>";
+}
+function renderReveal() {
+  var r = S.reveal;
+  var predLine = r.right
+    ? "<p><span class='sticker teal'>You called it!</span></p>"
+    : "<p><span class='sticker'>The garden surprised you here - here is why</span></p>";
+  var last = S.day >= DAYS_PER_GAME;
+  return "<p class='dayhead'>Morning after Day " + S.day + "</p>" +
+    gardenPicture() +
+    "<p class='snapshot'>" + snapshotLine() + "</p>" +
+    "<div class='card'><p>" + r.sentence + "</p>" + predLine +
+    "<p>Your prediction: " + (S.prediction === "better" ? "Better" : S.prediction === "worse" ? "Worse" : "About the same") +
+    " - the sprouts went " + (r.sproutDelta > 0 ? "up a step" : r.sproutDelta < 0 ? "down a step" : "nowhere") + ".</p></div>" +
+    "<div class='lessoncard'><h3>Lesson card - Day " + S.day + "</h3><p>" + r.lesson + "</p></div>" +
+    "<div class='centre'><button class='btn teal' onclick=\"nextDay()\">" + (last ? "See how we did" : "Next day") + "</button></div>" +
+    "<div class='centre'><button class='quitlink' onclick=\"quitToHome()\">Quit to home</button></div>";
+}
+function renderResults() {
+  var sproutWord = SPROUTS[S.sprouts];
+  var line = S.correctCount >= 3
+    ? "You predicted " + S.correctCount + " of 5 days right, and your sprouts finished " + sproutWord + "!"
+    : "Tricky weather this time - the garden fooled us both! You predicted " + S.correctCount + " of 5 days right, and your sprouts finished " + sproutWord + ".";
+  return "<div class='card centre'><h2>Five days done!</h2>" +
+    "<p><span class='bignum'>" + S.correctCount + " of 5 predictions right</span></p>" +
+    "<p>" + line + "</p>" +
+    "<p>" + snapshotLine() + "</p>" +
+    "<p>Best at " + LEVELS[S.level - 1].name + ": " + (save.best[String(S.level)] || 0) + " of 5.</p>" +
+    "<button class='btn' onclick=\"startRun(" + S.level + ")\">Play again</button> " +
+    "<button class='btn plain' onclick=\"showJournal()\">Garden Journal</button> " +
+    "<button class='btn plain' onclick=\"quitToHome()\">Home</button></div>";
+}
+function renderJournal() {
+  var cards = "";
+  if (S.lessons.length === 0) {
+    cards = "<p class='centre'>No lessons yet - play a game and every morning adds one card here.</p>";
+  } else {
+    cards = S.lessons.map(function (l) {
+      return "<div class='lessoncard'><h3>Day " + l.day + "</h3><p>" + l.text + "</p></div>";
+    }).join("");
+  }
+  return "<h2>Garden Journal</h2>" +
+    "<p>" + S.lessons.length + " lessons learned" + (S.lessons.length === 0 ? "" : " - a collection of what you learned, never a currency.") + "</p>" +
+    cards +
+    "<div class='centre'><button class='btn teal' onclick=\"backFromJournal()\">Back</button></div>";
+}
+function render() {
+  var el = document.getElementById("app");
+  var html = "";
+  if (S.screen === "home") html = renderHome();
+  else if (S.screen === "how") html = renderHow();
+  else if (S.screen === "day") html = renderDay();
+  else if (S.screen === "predict") html = renderPredict();
+  else if (S.screen === "night") html = renderNight();
+  else if (S.screen === "reveal") html = renderReveal();
+  else if (S.screen === "results") html = renderResults();
+  else if (S.screen === "journal") html = renderJournal();
+  el.innerHTML = html;
+  if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
+}
+render();
+
+// Test hook: state for observation, weather control and a night
+// fast-forward so harnesses can drive full games without waiting out
+// the overnight animation. Real night timing is verified in the
+// browser pass. setWeather replaces the drawn 5-night sequence -
+// the real game always draws it at random.
+function snapshot() {
+  return { screen: S.screen, level: S.level, day: S.day,
+    soil: S.soil, weeds: S.weeds, sprouts: S.sprouts,
+    weatherSeq: S.weatherSeq.slice(), action: S.action,
+    prediction: S.prediction, correctCount: S.correctCount,
+    lessons: S.lessons.slice(), nightReady: S.nightReady,
+    reveal: S.reveal ? JSON.parse(JSON.stringify(S.reveal)) : null,
+    save: JSON.parse(JSON.stringify(save)) };
+}
+if (typeof window !== "undefined") {
+  window.__garden = {
+    state: snapshot,
+    setWeather: function (seq) { S.weatherSeq = seq.slice(); render(); },
+    skipNight: function () { if (S.screen === "night") { clearNightWait(); S.nightReady = true; resolveNight(); } }
+  };
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { getState: snapshot, startRun: startRun,
+    pickAction: pickAction, confirmAction: confirmAction,
+    pickPrediction: pickPrediction, seeMorning: seeMorning,
+    nextDay: nextDay, quitToHome: quitToHome, showHow: showHow,
+    showJournal: showJournal, backFromJournal: backFromJournal,
+    setWeather: function (seq) { S.weatherSeq = seq.slice(); render(); },
+    skipNight: function () { if (S.screen === "night") { clearNightWait(); S.nightReady = true; resolveNight(); } } };
+}
+</script>
+</body>
+</html>
