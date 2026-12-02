@@ -53,13 +53,13 @@
 <body>
 <div id="app"></div>
 <script>
-// Echo Trail - Mind Vault Week 2 game 2 (#57), Day 2 build.
+// Echo Trail - Mind Vault Week 2 game 2 (#57), Day 3 build.
 // Watch a trail of emoji walk past, then tap them back in the same order.
-// Day 2 scope: the grow / ease-back rule and the exposure ramp, at Level 1
-// (Wanderer, start 3, grow to 5). A clean trail adds one traveller to the
-// next trail and quickens the walk by 100ms, to a floor of 500ms; a miss
-// eases the next trail back by one traveller and the walk back toward
-// one second. Levels 2-3 unlock and Together modes land on later days.
+// Day 3 scope: levels 2-3 (Tracker, start 4 grow to 7; Trailblazer,
+// start 5 grow to 9) and the unlock rule - reach the current level's
+// longest trail in a finished run and the next level opens, earned
+// levels stay open and persist. Together modes and the full 40-emoji
+// pool land on Day 4.
 var POOL = ["\uD83D\uDC36", "\uD83D\uDC31", "\uD83D\uDC37", "\uD83D\uDC38", "\uD83E\uDD81", "\uD83D\uDC35", "\uD83D\uDC30", "\uD83E\uDD8A", "\uD83D\uDC3C", "\uD83D\uDC22"];
 var LEVELS = [
   { name: "Wanderer", start: 3, max: 5, openRule: "" },
@@ -96,7 +96,7 @@ var save = loadSave();
 function freshState() {
   return { screen: "home", level: 1, trailNum: 0, trail: [], shown: 0,
     placed: [], tray: [], trailClean: true, cleanCount: 0, longest: 0,
-    trailLen: 0, watchMs: WATCH_BASE_MS, nextNote: "",
+    trailLen: 0, watchMs: WATCH_BASE_MS, nextNote: "", unlockedNow: 0,
     watchTimer: null, wobble: null, missNote: false };
 }
 var S = freshState();
@@ -221,9 +221,27 @@ function completeTrail() {
   render();
 }
 function nextTrail() {
-  if (S.trailNum >= TRAILS_PER_RUN) { S.screen = "results"; render(); return; }
+  if (S.trailNum >= TRAILS_PER_RUN) { finishRun(); return; }
   S.trailNum++;
   startTrail();
+}
+// Day 3 - the unlock rule: reach the current level's longest trail in
+// a finished run (5 at Wanderer, 7 at Tracker) and the next level
+// opens. A run that is quit part-way earns nothing - the run is
+// abandoned, and the results screen is where the unlock is announced.
+// An earned level stays earned: reaching the max again at a level
+// already open does not re-announce it, and Trailblazer has no next
+// level to open.
+function finishRun() {
+  var lvl = LEVELS[S.level - 1];
+  S.unlockedNow = 0;
+  if (S.level < 3 && S.longest >= lvl.max && save.unlocked < S.level + 1) {
+    save.unlocked = S.level + 1;
+    S.unlockedNow = S.level + 1;
+    persistSave();
+  }
+  S.screen = "results";
+  render();
 }
 function quitToHome() {
   clearWatchTimer();
@@ -263,6 +281,7 @@ function renderHow() {
     "<div class='howpanel'><h3>2. Tap it back</h3><p>The travellers shuffle into a tray at the bottom. Tap them in the same order they walked past.</p></div>" +
     "<div class='howpanel'><h3>3. Clean trails grow</h3><p>A clean trail adds one more traveller next time. A miss eases the next trail back by one. Nothing is lost and nothing is timed.</p></div>" +
     "<div class='howpanel'><h3>4. Ten trails a run</h3><p>How many can you get clean? Your best trail ever is kept, just for you. The trail walks a little faster as the trails go clean, and eases back when one gets away - the tapping back is never timed.</p></div>" +
+    "<div class='howpanel'><h3>5. New levels open as you grow</h3><p>Reach the longest trail at your level - 5 travellers at Wanderer, 7 at Tracker - and the next level opens. Levels you have opened stay open, and you can always go back and play an easier one.</p></div>" +
     "<button class='btn teal' onclick=\"quitToHome()\">Got it - back home</button>";
 }
 function renderWatch() {
@@ -310,10 +329,17 @@ function renderResults() {
   var gentle = "";
   if (S.cleanCount === TRAILS_PER_RUN) gentle = "Every trail clean - beautiful remembering.";
   else if (S.cleanCount <= 3) gentle = "Every trail got rebuilt - nice going.";
+  var unlockLine = "";
+  if (S.unlockedNow) {
+    var nl = LEVELS[S.unlockedNow - 1];
+    unlockLine = "<p><span class='sticker teal'>New level open: " + nl.name + "!</span></p>" +
+      "<p>Trails of " + nl.start + " to " + nl.max + " travellers are waiting on the home screen.</p>";
+  }
   return "<div class='card centre'><h2>Run done!</h2>" +
     "<p><span class='bignum'>Longest trail: " + S.longest + "</span></p>" +
     "<p><span class='bignum'>Clean trails: " + S.cleanCount + " of " + TRAILS_PER_RUN + "</span></p>" +
     "<p>Best trail ever at " + LEVELS[S.level - 1].name + ": " + best + "</p>" +
+    unlockLine +
     (gentle ? "<p>" + gentle + "</p>" : "") +
     "<button class='btn' onclick=\"startRun(" + S.level + ")\">Play again</button> " +
     "<button class='btn plain' onclick=\"quitToHome()\">Home</button></div>";
@@ -340,7 +366,7 @@ function snapshot() {
     trail: S.trail.slice(), shown: S.shown, placed: S.placed.slice(),
     tray: S.tray.slice(), trailClean: S.trailClean, cleanCount: S.cleanCount,
     longest: S.longest, wobble: S.wobble, trailLen: S.trailLen,
-    watchMs: S.watchMs, nextNote: S.nextNote,
+    watchMs: S.watchMs, nextNote: S.nextNote, unlockedNow: S.unlockedNow,
     save: JSON.parse(JSON.stringify(save)) };
 }
 if (typeof window !== "undefined") {
