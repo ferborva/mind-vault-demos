@@ -106,7 +106,7 @@ walks past one at a time - a fox, a dog, a panda - and then you tap them back
 in the same order they came. A miss just wobbles gently and the trail stays
 where it was, so you can keep going. Ten trails a run, about five to eight
 minutes. Day 1 build: the watch and recall loop at Level 1 with a 10-emoji
-pool. Day 2 build: a clean trail adds one more traveller to the next trail (to 5 at Wanderer) and quickens the walk, a miss eases the next trail back by one. Day 3 build: levels 2-3 are open - Tracker (4 to 7 travellers) and Trailblazer (5 to 9); reach the longest trail at your level in a finished run and the next level opens, earned levels stay open. Together modes and the full 40-emoji pool land next.
+pool. Day 2 build: a clean trail adds one more traveller to the next trail (to 5 at Wanderer) and quickens the walk, a miss eases the next trail back by one. Day 3 build: levels 2-3 are open - Tracker (4 to 7 travellers) and Trailblazer (5 to 9); reach the longest trail at your level in a finished run and the next level opens, earned levels stay open. Day 4 build: Together and Take Turns modes - two players, one device, one shared run - and the full 40-emoji pool (animals, fruit, nature and everyday objects).
 
 **▶️ [Play it](https://ferborva.github.io/mind-vault-demos/echo-trail/)**
 
