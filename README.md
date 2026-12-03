@@ -113,7 +113,7 @@ pool. Day 2 build: a clean trail adds one more traveller to the next trail (to 5
 
 ## Garden Lab
 
-Practise looking after a garden where today shows up tomorrow. You look after one small garden for 5 days - pick one action each day, guess what tomorrow brings, then see the morning and learn why. A rainy night feeds the weeds as well as the sprouts, and watering before a sunny night dries the soil right back out. Five days a game, about ten minutes. Day 1 build: the full 5-day loop at Level 1 (Sprout Keeper - soil and weeds only, Sunny, Cloudy and Rain nights, forecast always right) with 3 sample weather cards; the full weather pool and the Garden Journal kept across games land next.
+Practise looking after a garden where today shows up tomorrow. You look after one small garden for 5 days - pick one action each day, guess what tomorrow brings, then see the morning and learn why. A rainy night feeds the weeds as well as the sprouts, and watering before a sunny night dries the soil right back out. Five days a game, about ten minutes. Day 2 build: the full 12-card weather pool (Level 1 Sunny, Cloudy and Rain; Level 2 adds Windy; Level 3 adds surprise cards - a sudden shower, a heatwave) and the Garden Journal kept across games, grouped by game. Levels 2 and 3 themselves, with the unlock rule, land next.
 
 **▶️ [Play it](https://ferborva.github.io/mind-vault-demos/garden-lab/)**
 
