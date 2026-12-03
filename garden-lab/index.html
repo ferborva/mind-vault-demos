@@ -44,6 +44,7 @@
   .sproutrow.small { font-size: 38px; opacity: 0.75; }
   .sproutrow.big { font-size: 68px; }
   .weedrow { font-size: 30px; line-height: 1; letter-spacing: 4px; min-height: 34px; }
+  .bugrow { font-size: 26px; line-height: 1; letter-spacing: 6px; min-height: 30px; }
   .soilstrip { padding: 12px; text-align: center; font-weight: bold; font-size: 20px; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,0.35); }
   .soilstrip.dry { background: #D9A066; }
   .soilstrip.damp { background: #7A4A21; }
@@ -73,26 +74,29 @@
 <body>
 <div id="app"></div>
 <script>
-// Garden Lab - Mind Vault Week 2 game 3 (#58), Day 2 build.
+// Garden Lab - Mind Vault Week 2 game 3 (#58), Day 3 build.
 // Look after one small garden for 5 days. You pick ONE action each
 // day, and the effect shows TOMORROW, not today - that delay is the
 // whole game: today shows up tomorrow.
-// Day 2 scope: the full 12-card weather pool in one data block
-// (Level 1 Sunny / Cloudy / Rain, Level 2 adds Windy, Level 3 adds
-// the two surprise cards) and the Garden Journal kept across games
-// in localStorage, grouped by game. Day 1 shipped the shell, the
-// full 5-day loop at Level 1 and 3 sample weather cards. Day 3 lands
-// Level 2 (bugs, birds, Windy) and the unlock rule; Day 4 lands
-// Level 3 (shade, plant, mulch, surprises) and level select.
-// Surprise cards sit in the pool now but are never drawn below
-// Level 3 - the draw filters by card level - and the heatwave's
-// extra sprout drop already honours a future Add shade pick.
-// The Journal in this Day 2 build keeps every lesson card across
-// games; the night screen's "Night is falling..." line now uses the
-// readable quiet colour (tester loop, 3 Dec 11:00).
+// Day 3 scope: Level 2 Bug Watch - bugs (None / Few / Many, bug dots
+// on the leaves), Windy nights, the two new actions Pick off bugs and
+// Feed the birds (with the peck trade-off spelled out on the card),
+// and the unlock rule - finish 2 games at the current level with at
+// least 3 of 5 predictions right in each game to open the next level.
+// Day 1 shipped the shell, the full 5-day loop at Level 1 and 3
+// sample weather cards. Day 2 shipped the full 12-card weather pool
+// and the Garden Journal kept across games. Day 4 lands Level 3
+// (shade, plant, mulch, surprises) and level select.
+// Surprise cards sit in the pool but are never drawn below Level 3 -
+// the draw filters by card level - and the heatwave's extra sprout
+// drop already honours a future Add shade pick.
+// The Journal keeps every lesson card across games; the night
+// screen's "Night is falling..." line uses the readable quiet colour
+// (tester loop, 3 Dec 11:00).
 var SOIL = ["Dry", "Damp", "Soaked"];
 var WEEDS = ["Few", "Many"];
 var SPROUTS = ["Struggling", "Growing", "Thriving"];
+var BUGS = ["None", "Few", "Many"];
 // Day 2 weather pool: 12 cards in one data block. Each card has an
 // id, the level it belongs to, the forecast the player sees (label
 // and picture), the ACTUAL overnight weather, a surprise flag that is
@@ -123,11 +127,24 @@ function weatherById(id) {
   for (var i = 0; i < WEATHER.length; i++) if (WEATHER[i].id === id) return WEATHER[i];
   return WEATHER[0];
 }
-var ACTIONS = [
-  { id: "water", label: "Water it", blurb: "Give the soil a drink." },
-  { id: "weed", label: "Weed it", blurb: "Pull the weeds out." },
-  { id: "leave", label: "Leave it be", blurb: "Let the garden do its thing tonight." }
-];
+// Action pool. One card is always "Leave it be"; the other two are
+// drawn at random each day from the level's pool - Water it and Weed
+// it at Level 1, plus Pick off bugs and Feed the birds at Level 2
+// (Level 3 adds shade, plant and mulch on Day 4). The Feed the birds
+// card spells out the peck trade-off in plain words before anyone
+// picks it: with no bugs at all, the birds peck a sprout instead.
+var ACTIONS = {
+  water: { id: "water", label: "Water it", blurb: "Give the soil a drink." },
+  weed: { id: "weed", label: "Weed it", blurb: "Pull the weeds out." },
+  pick: { id: "pick", label: "Pick off bugs", blurb: "Take the bugs off the leaves, one by one." },
+  birds: { id: "birds", label: "Feed the birds", blurb: "The birds eat the bugs - but if there are no bugs at all, they peck a sprout instead." },
+  leave: { id: "leave", label: "Leave it be", blurb: "Let the garden do its thing tonight." }
+};
+var ACTION_POOL = {
+  1: ["water", "weed"],
+  2: ["water", "weed", "pick", "birds"],
+  3: ["water", "weed", "pick", "birds"]
+};
 var LEVELS = [
   { name: "Sprout Keeper", blurb: "Soil and weeds only. Sunny, Cloudy and Rain nights, and the forecast is always right." },
   { name: "Bug Watch", blurb: "Adds bugs and Windy nights, plus Pick off bugs and Feed the birds.",
@@ -139,7 +156,11 @@ var DAYS_PER_GAME = 5;
 var NIGHT_WAIT_MS = 2500;
 
 function loadSave() {
-  var d = { unlocked: 1, best: { "1": 0, "2": 0, "3": 0 }, lastWeather: [], journal: [], gamesPlayed: 0 };
+  var d = { unlocked: 1, best: { "1": 0, "2": 0, "3": 0 }, lastWeather: [], journal: [], gamesPlayed: 0,
+    // The unlock rule (Day 3): the last two finished games' prediction
+    // scores at each level. Two games at 3 of 5 or better in a row at
+    // the current level opens the next one.
+    recent: { "1": [], "2": [], "3": [] } };
   try {
     var raw = localStorage.getItem("gardenLabSaveV1");
     if (raw) {
@@ -147,6 +168,15 @@ function loadSave() {
       if (s && typeof s.unlocked === "number" && s.unlocked >= 1 && s.unlocked <= 3) d.unlocked = s.unlocked;
       if (s && s.best) {
         [1, 2, 3].forEach(function (l) { if (typeof s.best[String(l)] === "number" && s.best[String(l)] >= 0) d.best[String(l)] = s.best[String(l)]; });
+      }
+      if (s && s.recent) {
+        [1, 2, 3].forEach(function (l) {
+          if (s.recent[String(l)] && s.recent[String(l)].length) {
+            d.recent[String(l)] = s.recent[String(l)].filter(function (n) {
+              return typeof n === "number" && n >= 0 && n <= DAYS_PER_GAME;
+            }).slice(-2);
+          }
+        });
       }
       if (s && s.lastWeather && s.lastWeather.length === DAYS_PER_GAME) d.lastWeather = s.lastWeather.slice();
       // The Garden Journal, kept across games (Day 2): every entry is
@@ -168,9 +198,9 @@ var save = loadSave();
 
 function freshState() {
   return { screen: "home", level: 1, day: 1, gameNo: 0,
-    soil: 1, weeds: 0, sprouts: 1,
-    weatherSeq: [], action: null, prediction: null,
-    correctCount: 0, lessons: [], reveal: null,
+    soil: 1, weeds: 0, sprouts: 1, bugs: 0,
+    weatherSeq: [], offered: [], action: null, prediction: null,
+    correctCount: 0, lessons: [], reveal: null, unlockedNow: false,
     nightReady: false, nightWait: null };
 }
 var S = freshState();
@@ -202,19 +232,32 @@ function clearNightWait() {
   if (S.nightWait !== null) { clearTimeout(S.nightWait); S.nightWait = null; }
 }
 function snapshotLine() {
-  return "Soil is " + SOIL[S.soil] + ", weeds are " + WEEDS[S.weeds] + ", sprouts are " + SPROUTS[S.sprouts] + ".";
+  var line = "Soil is " + SOIL[S.soil] + ", weeds are " + WEEDS[S.weeds] + ", sprouts are " + SPROUTS[S.sprouts];
+  // Bugs are a Level 2 and up thing - at Level 1 there are no bugs
+  // to report, so the line stays exactly as the Day 1 game said it.
+  if (S.level >= 2) line += ", bugs are " + BUGS[S.bugs];
+  return line + ".";
 }
 function pickerFor(day) {
   // Day 1 child, Day 2 adult, and so on - the pair swaps who picks.
   return (day % 2 === 1) ? "Child" : "Adult";
 }
 
+function drawActions() {
+  // Two cards drawn at random from this level's pool, plus Leave it
+  // be, which is always there. At Level 1 the pool is just Water it
+  // and Weed it, so both are always offered, as before. A fresh day
+  // draws fresh cards, so two games never repeat the same draws.
+  var pool = shuffle(ACTION_POOL[S.level] || ACTION_POOL[1]);
+  S.offered = [pool[0], pool[1], "leave"];
+}
 function startRun(level) {
   if (level > save.unlocked) return;
   clearNightWait();
   S = freshState();
   S.level = level;
   S.weatherSeq = drawWeatherSeq();
+  drawActions();
   // The drawn sequence is the last game played, finished or not - a
   // fresh game never repeats the 5-night sequence of the game before
   // it, even if that game was quit part-way.
@@ -229,6 +272,7 @@ function startRun(level) {
 }
 function pickAction(id) {
   if (S.screen !== "day") return;
+  if (S.offered.indexOf(id) === -1) return;
   S.action = id;
   render();
 }
@@ -256,11 +300,20 @@ function pickPrediction(p) {
 // card can bring different weather from the forecast, and the reveal
 // always names it.
 function resolveNight() {
-  var soilBefore = S.soil, weedsBefore = S.weeds, sproutsBefore = S.sprouts;
+  var soilBefore = S.soil, weedsBefore = S.weeds, sproutsBefore = S.sprouts, bugsBefore = S.bugs;
   var w = weatherById(S.weatherSeq[S.day - 1]);
   // Action first.
+  var pecked = false;
   if (S.action === "water") S.soil = Math.min(2, S.soil + 1);
   else if (S.action === "weed") S.weeds = 0;
+  else if (S.action === "pick") S.bugs = 0;
+  else if (S.action === "birds") {
+    // Feed the birds: bugs drop one step - unless there were no bugs
+    // at all, in which case the birds peck a sprout instead. The peck
+    // drops the sprouts one extra step AFTER the sprout rule below.
+    if (S.bugs > 0) S.bugs = S.bugs - 1;
+    else pecked = true;
+  }
   // Weather on soil, by the actual overnight weather.
   S.soil = Math.max(0, Math.min(2, S.soil + ACTUAL_SOIL[w.actual]));
   // Judgement call, recorded on #58: the design doc's rules table
@@ -269,32 +322,48 @@ function resolveNight() {
   // weeds to Many, and the reveal sentence always names it.
   var weedsGrew = false;
   if (w.actual === "rain" && S.weeds === 0) { S.weeds = 1; weedsGrew = true; }
+  // Judgement call, Day 3, same shape as the rain one: the design doc
+  // says "bugs arrive on some mornings from Level 2" but never says
+  // what brings them, yet Pick off bugs and Feed the birds would have
+  // no job at all if bugs never arrived. A windy night carries bugs
+  // onto the leaves - bugs move one step up - so the new weather and
+  // the new state arrive together, the rule is learnable in one
+  // sentence, and the reveal always names it. Flagged for the tester
+  // loop, as the rain call was on Day 1.
+  var bugsGrew = false;
+  if (S.level >= 2 && w.actual === "windy" && S.bugs < 2) { S.bugs = S.bugs + 1; bugsGrew = true; }
   // Sprouts last. The step is the actual movement - a sprout already
   // at the floor or the top stays put, so "About the same" is the
-  // right call there, per the issue's judgement rule.
+  // right call there, per the issue's judgement rule. Damp soil with
+  // weeds Few and bugs None or Few lets sprouts rise; weeds Many or
+  // bugs Many hold them where they are.
   var sproutDelta = 0;
   if (S.soil === 0 || S.soil === 2) S.sprouts = Math.max(0, S.sprouts - 1);
-  else if (S.soil === 1 && S.weeds === 0) S.sprouts = Math.min(2, S.sprouts + 1);
+  else if (S.soil === 1 && S.weeds === 0 && S.bugs <= 1) S.sprouts = Math.min(2, S.sprouts + 1);
   // Heatwave (Level 3 surprise card): the overnight weather acts as
   // Sunny plus one extra sprout drop, unless the player picked Add
-  // shade - shade is a Day 4 action, so at Day 2 the drop always
-  // applies when a heatwave card is drawn. A sprout already at the
-  // floor cannot drop further, so no extra drop is claimed then.
+  // shade - shade is a Day 4 action, so the drop always applies when
+  // a heatwave card is drawn. A sprout already at the floor cannot
+  // drop further, so no extra drop is claimed then.
   var heatDrop = false;
   if (w.heatwave && S.action !== "shade" && S.sprouts > 0) {
     S.sprouts = Math.max(0, S.sprouts - 1);
     heatDrop = true;
   }
+  // The birds' peck, if it applies, drops the sprouts one extra step
+  // after the sprout rule - same floor, same "no drop claimed" rule.
+  if (pecked && S.sprouts > 0) S.sprouts = Math.max(0, S.sprouts - 1);
   sproutDelta = S.sprouts - sproutsBefore;
   var right = (sproutDelta > 0 && S.prediction === "better") ||
     (sproutDelta < 0 && S.prediction === "worse") ||
     (sproutDelta === 0 && S.prediction === "same");
   if (right) S.correctCount++;
-  var sentence = revealSentence(w, soilBefore, weedsBefore, sproutsBefore, sproutDelta, weedsGrew, heatDrop);
-  var lesson = lessonFor(S.action, w);
+  var sentence = revealSentence(w, soilBefore, weedsBefore, sproutsBefore, sproutDelta, weedsGrew, heatDrop, bugsBefore, bugsGrew, pecked);
+  var lesson = lessonFor(S.action, w, pecked);
   S.reveal = { weather: w, soilBefore: soilBefore, weedsBefore: weedsBefore,
     sproutsBefore: sproutsBefore, sproutDelta: sproutDelta, right: right,
-    sentence: sentence, lesson: lesson, weedsGrew: weedsGrew, heatDrop: heatDrop };
+    sentence: sentence, lesson: lesson, weedsGrew: weedsGrew, heatDrop: heatDrop,
+    bugsBefore: bugsBefore, bugsGrew: bugsGrew, pecked: pecked };
   S.lessons.push({ day: S.day, text: lesson });
   // The Journal keeps every lesson across games (Day 2): the morning's
   // card is saved at once, tagged with its game, so quitting part-way
@@ -304,9 +373,12 @@ function resolveNight() {
   S.screen = "reveal";
   render();
 }
-function revealSentence(w, soilBefore, weedsBefore, sproutsBefore, sproutDelta, weedsGrew, heatDrop) {
+function revealSentence(w, soilBefore, weedsBefore, sproutsBefore, sproutDelta, weedsGrew, heatDrop, bugsBefore, bugsGrew, pecked) {
   var actionBit = S.action === "water" ? "You watered yesterday"
-    : S.action === "weed" ? "You weeded yesterday" : "You left the garden be yesterday";
+    : S.action === "weed" ? "You weeded yesterday"
+    : S.action === "pick" ? "You picked the bugs off yesterday"
+    : S.action === "birds" ? "You fed the birds yesterday"
+    : "You left the garden be yesterday";
   // The card's own overnight phrase - for a surprise card it names
   // the surprise ("a sudden shower arrived instead of the sun"), so
   // no outcome is ever unexplained.
@@ -321,7 +393,12 @@ function revealSentence(w, soilBefore, weedsBefore, sproutsBefore, sproutDelta, 
   else sproutBit = "the sprouts stayed just as they were";
   var weedsBit = weedsGrew ? " and the weeds came back with the rain" : "";
   var heatBit = heatDrop ? " and the heatwave wore the sprouts down" : "";
-  return actionBit + " " + weatherBit + ", so " + soilBit + " - " + sproutBit + weedsBit + heatBit + ".";
+  var bugsBit = "";
+  if (bugsGrew) bugsBit = " and the wind carried bugs onto the leaves";
+  else if (S.action === "birds" && S.bugs < bugsBefore) bugsBit = " and the birds gobbled the bugs up";
+  else if (S.action === "pick" && bugsBefore > 0) bugsBit = " and the leaves are clear of bugs now";
+  var peckBit = pecked ? " and the hungry birds pecked a sprout instead" : "";
+  return actionBit + " " + weatherBit + ", so " + soilBit + " - " + sproutBit + weedsBit + heatBit + bugsBit + peckBit + ".";
 }
 var LESSONS = {
   "water|sunny": "Day {d} - Water + sun = drier soil by morning. Water helps, the sun still dries.",
@@ -335,7 +412,24 @@ var LESSONS = {
   "leave|sunny": "Day {d} - Leaving it be on a sunny night dries the soil. Doing nothing is still a choice.",
   "leave|cloudy": "Day {d} - Leaving it be on a cloudy night changes nothing. Some nights just hold still.",
   "leave|rain": "Day {d} - Leaving it be on a rainy night soaks the soil and feeds the weeds.",
-  "leave|windy": "Day {d} - Leaving it be on a windy night dries the soil. Wind is thirsty work."
+  "leave|windy": "Day {d} - Leaving it be on a windy night dries the soil. Wind is thirsty work.",
+  "pick|sunny": "Day {d} - Picking the bugs off on a sunny night leaves clear leaves and drier soil.",
+  "pick|cloudy": "Day {d} - Picking the bugs off on a cloudy night leaves the leaves clear and the soil steady.",
+  "pick|rain": "Day {d} - Picking the bugs off on a rainy night clears the leaves, but the rain still feeds the weeds.",
+  "pick|windy": "Day {d} - Picking the bugs off on a windy night clears the leaves, but the wind can carry new bugs in.",
+  "birds|sunny": "Day {d} - The birds ate the bugs, and the sun dried the soil. Birds help, the sun still dries.",
+  "birds|cloudy": "Day {d} - The birds ate the bugs on a quiet cloudy night. One less thing nibbling the sprouts.",
+  "birds|rain": "Day {d} - The birds ate the bugs, but the rain still fed the weeds. Birds help, rain still rains.",
+  "birds|windy": "Day {d} - The birds ate the bugs, but the wind can carry new ones in. Check the leaves again tomorrow."
+};
+// Feed the birds with no bugs at all: the birds peck a sprout
+// instead. The lesson names the peck, so the trade-off is learned
+// from the card, not just from the sting.
+var PECK_LESSONS = {
+  "birds|sunny": "Day {d} - No bugs for the birds, so they pecked a sprout instead. Feed the birds only when bugs are about.",
+  "birds|cloudy": "Day {d} - No bugs for the birds, so they pecked a sprout instead. Check the leaves before you feed the birds.",
+  "birds|rain": "Day {d} - No bugs for the birds, so they pecked a sprout instead - and the rain fed the weeds too.",
+  "birds|windy": "Day {d} - No bugs for the birds, so they pecked a sprout instead - and the wind carried bugs in anyway."
 };
 // Surprise lessons (Level 3 cards): the forecast said one thing and
 // the night brought another, so the lesson names the surprise.
@@ -347,11 +441,14 @@ var SURPRISE_LESSONS = {
   "weed|sunny": "Day {d} - Cloudy forecast, heatwave - weeding kept the bed tidy, but the heat still dried the soil.",
   "leave|sunny": "Day {d} - Cloudy forecast, heatwave - leaving it be let the heat dry the soil right out."
 };
-function lessonFor(action, w) {
+function lessonFor(action, w, pecked) {
   var t;
   if (w.surprise) {
     t = SURPRISE_LESSONS[action + "|" + w.actual] ||
       "Day {d} - The forecast said " + w.forecast + " but a " + w.surpriseLabel.toLowerCase() + " arrived. Forecasts can surprise you.";
+  } else if (pecked) {
+    t = PECK_LESSONS[action + "|" + w.actual] ||
+      "Day {d} - No bugs for the birds, so they pecked a sprout instead. Feed the birds only when bugs are about.";
   } else {
     t = LESSONS[action + "|" + w.actual] || "Day {d} - Today showed up tomorrow.";
   }
@@ -370,12 +467,28 @@ function nextDay() {
   S.prediction = null;
   S.reveal = null;
   S.nightReady = false;
+  // A fresh day draws fresh action cards, so no two days in a game
+  // offer the same pair unless the draw says so.
+  drawActions();
   S.screen = "day";
   render();
 }
 function finishRun() {
   if (S.correctCount > (save.best[String(S.level)] || 0)) {
     save.best[String(S.level)] = S.correctCount;
+  }
+  // The unlock rule: the last two finished games at this level. Two
+  // games at 3 of 5 or better in a row open the next level - never
+  // backwards, never by time played, never by days returned.
+  save.recent[String(S.level)].push(S.correctCount);
+  save.recent[String(S.level)] = save.recent[String(S.level)].slice(-2);
+  S.unlockedNow = false;
+  if (S.level < 3 && save.unlocked === S.level) {
+    var r = save.recent[String(S.level)];
+    if (r.length === 2 && r[0] >= 3 && r[1] >= 3) {
+      save.unlocked = S.level + 1;
+      S.unlockedNow = true;
+    }
   }
   persistSave();
   S.screen = "results";
@@ -399,8 +512,15 @@ function gardenPicture() {
   var sproutIcons = S.sprouts === 0 ? "🌱" : S.sprouts === 1 ? "🌱 🌱 🌱" : "🌻 🌻 🌻";
   var weedIcons = S.weeds === 1 ? "🌿 🌿 🌿" : "🌿";
   var soilCls = S.soil === 0 ? "dry" : S.soil === 2 ? "soaked" : "damp";
+  // Bugs are a Level 2 and up thing: bug dots on the leaves, none at
+  // Level 1. Few is one bug, Many is three.
+  var bugRow = "";
+  if (S.level >= 2) {
+    var bugIcons = S.bugs === 0 ? "" : S.bugs === 1 ? "🐛" : "🐛 🐛 🐛";
+    bugRow = "<div class='bugrow'>" + bugIcons + "</div>";
+  }
   return "<div class='garden'><div class='sky'><div class='" + sproutCls + "'>" + sproutIcons + "</div>" +
-    "<div class='weedrow'>" + weedIcons + "</div></div>" +
+    "<div class='weedrow'>" + weedIcons + "</div>" + bugRow + "</div>" +
     "<div class='soilstrip " + soilCls + "'>Soil: " + SOIL[S.soil] + "</div></div>";
 }
 function levelCard(l) {
@@ -416,7 +536,19 @@ function levelCard(l) {
   return "<div class='levelcard locked'><h3>Level " + l + " - " + lvl.name + " (locked)</h3>" +
     "<p>" + lvl.blurb + "</p>" +
     "<p>" + lvl.openRule + "</p>" +
+    unlockProgress(l) +
     "<p>" + bestLine + "</p></div>";
+}
+function unlockProgress(l) {
+  // Plain-words progress toward the unlock, from the last two games
+  // at the level below: how many of the two needed good games (3 of
+  // 5 or better) are already banked. Nothing shown until one is.
+  if (l <= 1) return "";
+  var r = save.recent[String(l - 1)] || [];
+  var good = 0;
+  r.forEach(function (n) { if (n >= 3) good++; });
+  if (good === 0) return "";
+  return "<p>So far: " + good + " of the 2 good games you need at " + LEVELS[l - 2].name + " (3 of 5 or better).</p>";
 }
 function renderHome() {
   return "<h1>Garden Lab</h1>" +
@@ -430,16 +562,18 @@ function renderHome() {
 }
 function renderHow() {
   return "<h2>How to play</h2>" +
-    "<div class='howpanel'><h3>1. Pick one action</h3><p>Each morning you see the garden as it is now. Pick ONE action for today - water it, weed it, or leave it be - then tap Do it. Talk it out before you tap.</p></div>" +
+    "<div class='howpanel'><h3>1. Pick one action</h3><p>Each morning you see the garden as it is now. Pick ONE action for today - two cards are drawn from your level's pool, plus Leave it be - then tap Do it. At Sprout Keeper that means water it or weed it. At Bug Watch, picking the bugs off and feeding the birds join in. Talk it out before you tap.</p></div>" +
     "<div class='howpanel'><h3>2. Predict tomorrow</h3><p>Will the sprouts be better or worse tomorrow? Better, About the same, or Worse - one joint vote, both of you agree before you tap. Talk it out before you tap.</p></div>" +
     "<div class='howpanel'><h3>3. See the morning</h3><p>Night falls and the weather plays out. Tap See the morning when you are ready, and the garden shows you what happened - one plain sentence, always naming what you did and what the weather did. Every morning adds one lesson card to your Garden Journal.</p></div>" +
+    "<p>At Bug Watch, bugs can show up on the leaves after a windy night - pick them off, or feed the birds. But if there are no bugs at all, the hungry birds peck a sprout instead, so check the leaves first.</p>" +
     "<p>Gardens, cooking, saving pocket money - lots of real things work like this garden: today shows up tomorrow.</p>" +
     "<p>A game for practising what happens tomorrow when you do something today.</p>" +
     "<button class='btn teal' onclick=\"quitToHome()\">Got it - back home</button>";
 }
 function renderDay() {
   var w = weatherById(S.weatherSeq[S.day - 1]);
-  var cards = ACTIONS.map(function (a) {
+  var cards = S.offered.map(function (id) {
+    var a = ACTIONS[id];
     var cls = "actioncard" + (S.action === a.id ? " picked" : "");
     return "<button class='" + cls + "' onclick=\"pickAction('" + a.id + "')\"><h3>" + a.label + "</h3><p>" + a.blurb + "</p></button>";
   }).join("");
@@ -507,9 +641,12 @@ function renderResults() {
   var line = S.correctCount >= 3
     ? "You predicted " + S.correctCount + " of 5 days right, and your sprouts finished " + sproutWord + "!"
     : "Tricky weather this time - the garden fooled us both! You predicted " + S.correctCount + " of 5 days right, and your sprouts finished " + sproutWord + ".";
+  var unlockLine = S.unlockedNow
+    ? "<p><span class='sticker green'>" + LEVELS[S.level].name + " is open now - you earned it with two good games!</span></p>"
+    : "";
   return "<div class='card centre'><h2>Five days done!</h2>" +
     "<p><span class='bignum'>" + S.correctCount + " of 5 predictions right</span></p>" +
-    "<p>" + line + "</p>" +
+    "<p>" + line + "</p>" + unlockLine +
     "<p>" + snapshotLine() + "</p>" +
     "<p>Best at " + LEVELS[S.level - 1].name + ": " + (save.best[String(S.level)] || 0) + " of 5.</p>" +
     "<button class='btn' onclick=\"startRun(" + S.level + ")\">Play again</button> " +
@@ -564,10 +701,11 @@ render();
 // the real game always draws it at random.
 function snapshot() {
   return { screen: S.screen, level: S.level, day: S.day, gameNo: S.gameNo,
-    soil: S.soil, weeds: S.weeds, sprouts: S.sprouts,
-    weatherSeq: S.weatherSeq.slice(), action: S.action,
+    soil: S.soil, weeds: S.weeds, sprouts: S.sprouts, bugs: S.bugs,
+    weatherSeq: S.weatherSeq.slice(), offered: S.offered.slice(), action: S.action,
     prediction: S.prediction, correctCount: S.correctCount,
     lessons: S.lessons.slice(), nightReady: S.nightReady,
+    unlockedNow: S.unlockedNow,
     reveal: S.reveal ? JSON.parse(JSON.stringify(S.reveal)) : null,
     save: JSON.parse(JSON.stringify(save)) };
 }
@@ -575,6 +713,7 @@ if (typeof window !== "undefined") {
   window.__garden = {
     state: snapshot,
     setWeather: function (seq) { S.weatherSeq = seq.slice(); render(); },
+    setActions: function (ids) { S.offered = ids.slice(); render(); },
     skipNight: function () { if (S.screen === "night") { clearNightWait(); S.nightReady = true; resolveNight(); } }
   };
 }
@@ -585,6 +724,7 @@ if (typeof module !== "undefined" && module.exports) {
     nextDay: nextDay, quitToHome: quitToHome, showHow: showHow,
     showJournal: showJournal, backFromJournal: backFromJournal,
     setWeather: function (seq) { S.weatherSeq = seq.slice(); render(); },
+    setActions: function (ids) { S.offered = ids.slice(); render(); },
     skipNight: function () { if (S.screen === "night") { clearNightWait(); S.nightReady = true; resolveNight(); } } };
 }
 </script>
