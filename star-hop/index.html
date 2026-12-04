@@ -54,34 +54,34 @@
 <body>
 <div id="app"></div>
 <script>
-// Star Hop - Mind Vault Week 2 game 4 (#59), Day 1 build.
+// Star Hop - Mind Vault Week 2 game 4 (#59), Day 2 build.
 // A tiny single-screen platformer. Hop between platforms and collect
 // 6 stars in number order, 1 to 6. The next star glows and pulses so
 // you always know where to go. A missed jump hops you back to the
 // last platform you stood on - it costs nothing. No clock runs during
 // play: the time is a friendly stat on the results screen only.
-// Day 1 scope: Level 1 Meadow Hop only, ONE fixed layout, the hop +
+// Day 1 built: Level 1 Meadow Hop only, ONE fixed layout, the hop +
 // collect loop with keyboard AND tap controls (the big JUMP button and
 // the left / right arrows). Home + one-screen How to Play + level
 // select with Levels 2-3 locked and the unlock rule in plain words.
-// Day 1 / Day 2 boundary calls (from the 4 Dec 13:00 handoff): the
-// wrong-order bounce is Day 2 scope, so a wrong-order touch on Day 1
-// is a no-op - the star stays, nothing is collected, nothing is said.
-// The fall respawn (back on the last platform stood on, costs nothing)
-// belongs in Day 1 in its simplest form, because without it a missed
-// jump is a stuck state - Day 2 formalises and verifies it. The ground
-// is split in two on purpose, so a fall into the gap can actually
-// happen and the respawn can be reached and tested.
-// Best-time persistence is Day 4, so Day 1 saves nothing: no
+// Day 2 adds: tap controls formalised and verified, the respawn rule
+// formalised (the hop back lands on the last platform stood on, at a
+// point the rule proves clear of every star - the layout no longer
+// has to carry this by hand, see #60), and the wrong-order bounce: a
+// later star bounces back with "Not yet - star 3 first!", stays where
+// it is, and counts as a wrong tap for the clean round. The ground is
+// split in two on purpose, so a fall into the gap can actually happen
+// and the respawn can be reached and tested.
+// Best-time persistence is Day 4, so Day 2 still saves nothing: no
 // localStorage writes at all. Levels 2-3 and their unlock wiring are
 // Day 3. Take Turns / Race the Clock modes are Day 4. Day 5 is the
 // tester-loop pass and deploy.
 // Do NOT add a countdown, streak, lives, coins or shop at any step.
 // The stopwatch counts up from the round start and is shown only on
 // the results screen - it is never a score, and slowness is never
-// scored. Failure reads "I lost", never "I don't understand": Day 1
-// has no fail state at all - a wrong-order touch does nothing and a
-// fall just hops you back.
+// scored. Failure reads "I lost", never "I don't understand": there
+// is no fail state - a wrong-order touch bounces back with a kind
+// line, and a fall just hops you back.
 var W = 640, H = 360;
 var GRAVITY = 1400, JUMP_V = -520, MOVE_SPEED = 200;
 var PLAYER_W = 26, PLAYER_H = 34;
@@ -107,9 +107,10 @@ var STARS = [
   // at x 450 it was 31px from the ground-right respawn point (centre
   // 473, 313) - inside the 34px collect radius, so a fall collected
   // it for free (#60). At x 434 it is 44px from that respawn, 35px
-  // from step orange's own respawn, and out of reach of a player
-  // walking low yellow or ground right. Day 2 formalises the respawn
-  // rule so the layout no longer has to carry this by hand.
+  // from step orange's own Day 1 respawn, and out of reach of a player
+  // walking low yellow or ground right. Day 2 formalised the respawn
+  // rule (respawnPoint, below), so the layout no longer has to carry
+  // this by hand - the x 434 position stays as belt and braces.
   { n: 5, x: 434, y: 292, platform: 4 },
   { n: 6, x: 560, y: 296, platform: 5 }
 ];
@@ -140,7 +141,13 @@ function newState() {
     startMs: Date.now(),
     endMs: null,
     finished: false,
-    falls: 0
+    falls: 0,
+    wrongTaps: 0,
+    touching: [false, false, false, false, false, false],
+    bounceStar: -1, // index into STARS, or -1 when nothing is bouncing
+    bounceT: 99,
+    notice: "", // the "Not yet" line, shown briefly after a wrong-order touch
+    noticeT: 99
   };
 }
 
@@ -166,7 +173,7 @@ function homeHtml() {
 function howHtml() {
   var h = '<h1>⭐ Star Hop</h1><h2>How to play</h2>';
   h += '<div class="howpanel"><h3>1 - Hop</h3><p>Steer with the left and right arrows on screen, or the arrow keys. Jump with the big JUMP button, or the space bar.</p></div>';
-  h += '<div class="howpanel"><h3>2 - Follow the glow</h3><p>The next star to collect glows and pulses. Collect the stars in order, 1 to 6. Touch a later star first and nothing happens - it just stays where it is.</p></div>';
+  h += '<div class="howpanel"><h3>2 - Follow the glow</h3><p>The next star to collect glows and pulses. Collect the stars in order, 1 to 6. Touch a later star first and it bounces back with "Not yet - star 3 first!" - it stays where it is, and you just hop to the right one.</p></div>';
   h += '<div class="howpanel"><h3>3 - Missed a jump?</h3><p>No worries - you hop back to the last platform you stood on. Nothing is lost, and you just hop again.</p></div>';
   h += '<p>One round is one layout, about 1 to 3 minutes. There is no clock during play - your time shows at the end, just for fun.</p>';
   h += '<p><button class="btn green" onclick="StarHop.play(1)">▶ Play - Meadow Hop</button> ';
@@ -251,6 +258,32 @@ function stopLoop() {
   if (rafId !== null) { window.cancelAnimationFrame(rafId); rafId = null; }
 }
 
+// The respawn rule, formalised (Day 2). The hop back lands on the last
+// platform stood on, at the leftmost point whose player centre sits
+// clear of EVERY star's collect radius (STAR_R + 4 margin), so no
+// respawn can ever collect a star for free. The layout no longer has
+// to carry this by hand: #60 was a hand-placed star position (star 5
+// moved from x 450 to x 434); the rule now proves it for every
+// platform, and the harness checks all 6 platforms x 6 stars. If no
+// point on the platform is fully clear (a narrow Day 3 platform could
+// do this), fall back to the point furthest from every star.
+function respawnPoint(pi) {
+  var pl = PLATFORMS[pi];
+  var bestX = pl.x + 10, bestD = -1;
+  for (var x = pl.x + 10; x <= pl.x + pl.w - PLAYER_W; x += 2) {
+    var cx = x + PLAYER_W / 2, cy = pl.y - PLAYER_H / 2;
+    var d = Infinity;
+    for (var s = 0; s < STARS.length; s++) {
+      var dx = cx - STARS[s].x, dy = cy - STARS[s].y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < d) d = dist;
+    }
+    if (d > bestD) { bestD = d; bestX = x; }
+    if (d >= STAR_R + 4) return x;
+  }
+  return bestX;
+}
+
 function step(dt) {
   if (!S || S.finished) return;
   var p = S.player;
@@ -292,21 +325,23 @@ function step(dt) {
   if (p.grounded) p.coyote = 0.1;
   else if (wasGrounded) p.coyote = 0.1;
   else p.coyote = Math.max(0, p.coyote - dt);
-  // Fallen below the world: hop back to the start of the last
-  // platform you stood on. It costs nothing - the round just carries
-  // on. The start of the platform, not the middle, so the hop back
-  // never lands you on top of a star you have not collected yet.
+  // Fallen below the world: hop back to the last platform you stood
+  // on, at the point the respawn rule picks. It costs nothing - the
+  // round just carries on.
   if (p.y > H + 40) {
     var lp = PLATFORMS[p.lastPlatform];
-    p.x = lp.x + 10;
+    p.x = respawnPoint(p.lastPlatform);
     p.y = lp.y - PLAYER_H;
     p.vx = 0; p.vy = 0;
     p.grounded = true;
     S.falls++;
   }
-  // Stars: collect only the next number. A wrong-order touch is a
-  // no-op on Day 1 - the star stays, nothing is collected, nothing
-  // is said. Day 2 adds the bounce and the "Not yet" line.
+  // Stars: collect only the next number. A wrong-order touch bounces
+  // the star back with the "Not yet" line (Day 2): the star stays,
+  // nothing is collected, the round carries on, and it counts as a
+  // wrong tap - a clean round has none. Edge-triggered through
+  // S.touching: one entry into the star is one wrong tap, however
+  // long the player stands against it.
   var cx = p.x + PLAYER_W / 2, cy = p.y + PLAYER_H / 2;
   for (var s = 0; s < STARS.length; s++) {
     var st = STARS[s];
@@ -324,11 +359,22 @@ function step(dt) {
           S.endMs = Date.now();
           setTimeout(function () { screen = "results"; render(); }, 600);
         }
+      } else if (!S.touching[s]) {
+        S.touching[s] = true;
+        S.wrongTaps++;
+        S.bounceStar = s;
+        S.bounceT = 0;
+        S.notice = "Not yet - star " + S.nextStar + " first!";
+        S.noticeT = 0;
       }
+    } else {
+      S.touching[s] = false;
     }
   }
-  // Particles and the collect pop.
+  // Particles, the collect pop, the bounce and the notice.
   popT += dt;
+  S.bounceT += dt;
+  S.noticeT += dt;
   for (var q = particles.length - 1; q >= 0; q--) {
     var pt = particles[q];
     pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 500 * dt; pt.life -= dt;
@@ -379,13 +425,17 @@ function draw() {
     ctx.fillStyle = "rgba(255,255,255,0.35)";
     ctx.fillRect(pl.x + 6, pl.y + 3, pl.w - 12, 5);
   }
-  // Stars: the next one glows and pulses.
+  // Stars: the next one glows and pulses. A wrong-order touch makes
+  // the star wobble in place (visual only - its collect position
+  // never moves) for half a second.
   for (var s = 0; s < STARS.length; s++) {
     var st = STARS[s];
     if (S.collected[s]) continue;
     var isNext = (st.n === S.nextStar);
     var pulse = isNext ? 1 + 0.12 * Math.sin(t * 5) : 1;
     var size = Math.round(34 * pulse);
+    var wob = (s === S.bounceStar && S.bounceT < 0.5) ? Math.sin(S.bounceT * 40) * 6 * (1 - S.bounceT / 0.5) : 0;
+    var sx = st.x + wob;
     if (isNext) {
       ctx.beginPath();
       ctx.arc(st.x, st.y, 30 + 5 * Math.sin(t * 5), 0, Math.PI * 2);
@@ -398,10 +448,10 @@ function draw() {
     ctx.font = size + "px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("⭐", st.x, st.y);
+    ctx.fillText("⭐", sx, st.y);
     // Number badge on the star.
     ctx.beginPath();
-    ctx.arc(st.x + 14, st.y - 14, 11, 0, Math.PI * 2);
+    ctx.arc(sx + 14, st.y - 14, 11, 0, Math.PI * 2);
     ctx.fillStyle = "#fff";
     ctx.fill();
     ctx.lineWidth = 2.5;
@@ -409,7 +459,30 @@ function draw() {
     ctx.stroke();
     ctx.fillStyle = "#161513";
     ctx.font = "bold 14px sans-serif";
-    ctx.fillText(String(st.n), st.x + 14, st.y - 13);
+    ctx.fillText(String(st.n), sx + 14, st.y - 13);
+  }
+  // The "Not yet" notice: a white pill at the top of the screen for
+  // about a second and a half after a wrong-order touch.
+  if (S.notice && S.noticeT < 1.6) {
+    ctx.font = "bold 20px sans-serif";
+    var nw = ctx.measureText(S.notice).width + 36;
+    var nx = (W - nw) / 2, ny = 8;
+    ctx.globalAlpha = S.noticeT > 1.2 ? Math.max(0, (1.6 - S.noticeT) / 0.4) : 1;
+    ctx.fillStyle = "#161513";
+    roundRect(ctx, nx + 3, ny + 3, nw, 36, 18);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    roundRect(ctx, nx, ny, nw, 36, 18);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#161513";
+    roundRect(ctx, nx, ny, nw, 36, 18);
+    ctx.stroke();
+    ctx.fillStyle = "#161513";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(S.notice, W / 2, ny + 19);
+    ctx.globalAlpha = 1;
   }
   // Collect burst particles.
   ctx.font = "16px sans-serif";
@@ -471,7 +544,8 @@ window.addEventListener("keyup", function (e) {
 // read for OBSERVATION only, to choose which key to press next. The
 // round is always played through the real step() physics. teleport()
 // places the player for the wrong-order and fall tests only - it is
-// never used by the game itself.
+// never used by the game itself. respawnPoint() is exposed so the
+// harness can check the rule for every platform x every star.
 window.__starhop = {
   getState: function () {
     if (!S) return { screen: screen, level: null };
@@ -480,6 +554,8 @@ window.__starhop = {
       collected: S.collected.slice(),
       player: { x: Math.round(S.player.x), y: Math.round(S.player.y), vx: Math.round(S.player.vx), vy: Math.round(S.player.vy), grounded: S.player.grounded, lastPlatform: S.player.lastPlatform },
       falls: S.falls, finished: S.finished,
+      wrongTaps: S.wrongTaps, notice: S.notice,
+      noticeT: Math.round(S.noticeT * 100) / 100, bounceStar: S.bounceStar,
       elapsedMs: (S.endMs || Date.now()) - S.startMs
     };
   },
@@ -491,6 +567,7 @@ window.__starhop = {
   },
   platforms: PLATFORMS,
   stars: STARS,
+  respawnPoint: respawnPoint,
   physics: { gravity: GRAVITY, jumpV: JUMP_V, moveSpeed: MOVE_SPEED, playerW: PLAYER_W, playerH: PLAYER_H, starR: STAR_R, W: W, H: H }
 };
 
