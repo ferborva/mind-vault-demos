@@ -103,7 +103,14 @@ var STARS = [
   { n: 2, x: 220, y: 244, platform: 1 },
   { n: 3, x: 410, y: 192, platform: 2 },
   { n: 4, x: 580, y: 244, platform: 3 },
-  { n: 5, x: 450, y: 292, platform: 4 },
+  // Star 5 sits left of centre on step orange, not at its left edge:
+  // at x 450 it was 31px from the ground-right respawn point (centre
+  // 473, 313) - inside the 34px collect radius, so a fall collected
+  // it for free (#60). At x 434 it is 44px from that respawn, 35px
+  // from step orange's own respawn, and out of reach of a player
+  // walking low yellow or ground right. Day 2 formalises the respawn
+  // rule so the layout no longer has to carry this by hand.
+  { n: 5, x: 434, y: 292, platform: 4 },
   { n: 6, x: 560, y: 296, platform: 5 }
 ];
 var LEVELS = [
