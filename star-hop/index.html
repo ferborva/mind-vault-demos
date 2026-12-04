@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Hop - Mind Vault</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif; background: #FFE45E; color: #161513; }
+  #app { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1 { font-size: 44px; margin: 8px 0 0; letter-spacing: 1px; text-transform: uppercase; }
+  h2 { font-size: 26px; margin: 6px 0 10px; }
+  p { font-size: 18px; line-height: 1.45; margin: 8px 0; }
+  .tagline { font-size: 20px; font-weight: bold; margin: 4px 0 2px; }
+  .subline { font-size: 17px; margin: 2px 0 14px; }
+  .card { background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 16px; margin: 14px 0; }
+  .sticker { display: inline-block; background: #FF5DA2; color: #fff; border: 3px solid #161513; border-radius: 999px; padding: 4px 14px; font-weight: bold; font-size: 16px; transform: rotate(-2deg); box-shadow: 3px 3px 0 #161513; }
+  .sticker.teal { background: #2EC4B6; }
+  .sticker.green { background: #58B368; }
+  .btn { display: inline-block; min-height: 52px; min-width: 52px; padding: 12px 22px; font-size: 20px; font-weight: bold; font-family: inherit; color: #161513; background: #FF5DA2; border: 3px solid #161513; border-radius: 12px; box-shadow: 4px 4px 0 #161513; cursor: pointer; margin: 6px 6px 6px 0; }
+  .btn.teal { background: #2EC4B6; }
+  .btn.green { background: #58B368; }
+  .btn.plain { background: #fff; }
+  .btn.small { min-height: 48px; font-size: 17px; padding: 10px 16px; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  @media (hover:hover) {
+    .btn:hover { filter: brightness(1.07); }
+    .levelcard:hover { filter: brightness(1.02); }
+  }
+  .levelcard { background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 5px 5px 0 #161513; padding: 14px 16px; margin: 12px 0; }
+  .levelcard.locked { background: #E8E4D8; color: #6B675E; box-shadow: 5px 5px 0 #9A948A; }
+  .levelcard h3 { margin: 0 0 4px; font-size: 22px; }
+  .levelcard p { margin: 4px 0; font-size: 17px; }
+  .howpanel { background: #FFF8D6; border: 3px solid #161513; border-radius: 12px; padding: 12px 14px; margin: 10px 0; box-shadow: 4px 4px 0 #161513; }
+  .howpanel h3 { margin: 0 0 4px; font-size: 20px; }
+  .howpanel p { margin: 2px 0; font-size: 17px; }
+  .bignum { font-size: 30px; font-weight: bold; }
+  .centre { text-align: center; }
+  .quiet { font-size: 15px; color: #5A554C; }
+  .quitlink { background: none; border: none; font-family: inherit; font-size: 16px; color: #5A554C; text-decoration: underline; cursor: pointer; padding: 10px; min-height: 44px; }
+  .gamewrap { border: 3px solid #161513; border-radius: 14px; overflow: hidden; box-shadow: 5px 5px 0 #161513; margin: 12px 0; background: #BFE8FF; }
+  canvas { display: block; width: 100%; height: auto; touch-action: none; }
+  .counter { font-size: 22px; font-weight: bold; text-align: center; margin: 8px 0 0; }
+  .controls { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 14px 0 4px; }
+  .ctl { min-width: 64px; min-height: 64px; font-size: 28px; font-weight: bold; font-family: inherit; color: #161513; background: #fff; border: 3px solid #161513; border-radius: 14px; box-shadow: 4px 4px 0 #161513; cursor: pointer; padding: 8px 14px; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .ctl.jump { min-width: 120px; min-height: 72px; font-size: 24px; background: #FF5DA2; }
+  .ctl.held { background: #CDEFEA; transform: translate(2px, 2px); box-shadow: 2px 2px 0 #161513; }
+  @media (hover:hover) {
+    .ctl:hover { filter: brightness(1.05); }
+  }
+  .keysline { text-align: center; font-size: 15px; color: #5A554C; margin: 2px 0 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Star Hop - Mind Vault Week 2 game 4 (#59), Day 1 build.
+// A tiny single-screen platformer. Hop between platforms and collect
+// 6 stars in number order, 1 to 6. The next star glows and pulses so
+// you always know where to go. A missed jump hops you back to the
+// last platform you stood on - it costs nothing. No clock runs during
+// play: the time is a friendly stat on the results screen only.
+// Day 1 scope: Level 1 Meadow Hop only, ONE fixed layout, the hop +
+// collect loop with keyboard AND tap controls (the big JUMP button and
+// the left / right arrows). Home + one-screen How to Play + level
+// select with Levels 2-3 locked and the unlock rule in plain words.
+// Day 1 / Day 2 boundary calls (from the 4 Dec 13:00 handoff): the
+// wrong-order bounce is Day 2 scope, so a wrong-order touch on Day 1
+// is a no-op - the star stays, nothing is collected, nothing is said.
+// The fall respawn (back on the last platform stood on, costs nothing)
+// belongs in Day 1 in its simplest form, because without it a missed
+// jump is a stuck state - Day 2 formalises and verifies it. The ground
+// is split in two on purpose, so a fall into the gap can actually
+// happen and the respawn can be reached and tested.
+// Best-time persistence is Day 4, so Day 1 saves nothing: no
+// localStorage writes at all. Levels 2-3 and their unlock wiring are
+// Day 3. Take Turns / Race the Clock modes are Day 4. Day 5 is the
+// tester-loop pass and deploy.
+// Do NOT add a countdown, streak, lives, coins or shop at any step.
+// The stopwatch counts up from the round start and is shown only on
+// the results screen - it is never a score, and slowness is never
+// scored. Failure reads "I lost", never "I don't understand": Day 1
+// has no fail state at all - a wrong-order touch does nothing and a
+// fall just hops you back.
+var W = 640, H = 360;
+var GRAVITY = 1400, JUMP_V = -520, MOVE_SPEED = 200;
+var PLAYER_W = 26, PLAYER_H = 34;
+var STAR_R = 34;
+// One fixed Day 1 layout. Wide platforms, short jumps: every rise is
+// 52 or less and every gap is 30 or less, against a jump that clears
+// about 96 high and about 148 across. The harness proves the layout
+// completable by playing it through the real physics.
+var PLATFORMS = [
+  { x: 0,   y: 330, w: 190, h: 30, c: "#58B368", label: "ground left" },
+  { x: 140, y: 278, w: 160, h: 22, c: "#FF5DA2", label: "low pink" },
+  { x: 330, y: 226, w: 160, h: 22, c: "#2EC4B6", label: "mid teal" },
+  { x: 520, y: 278, w: 120, h: 22, c: "#FFD23F", label: "low yellow" },
+  { x: 380, y: 326, w: 140, h: 22, c: "#FF8A3D", label: "step orange" },
+  { x: 450, y: 330, w: 190, h: 30, c: "#58B368", label: "ground right" }
+];
+var STARS = [
+  { n: 1, x: 80,  y: 296, platform: 0 },
+  { n: 2, x: 220, y: 244, platform: 1 },
+  { n: 3, x: 410, y: 192, platform: 2 },
+  { n: 4, x: 580, y: 244, platform: 3 },
+  { n: 5, x: 450, y: 292, platform: 4 },
+  { n: 6, x: 560, y: 296, platform: 5 }
+];
+var LEVELS = [
+  { n: 1, name: "Meadow Hop", blurb: "6 stars on wide platforms, short jumps.", locked: false, unlock: null },
+  { n: 2, name: "Cloud Hop", blurb: "Narrower platforms, longer jumps.", locked: true, unlock: "Finish a clean round at Meadow Hop to open Cloud Hop." },
+  { n: 3, name: "Star Hop", blurb: "Narrow platforms, longer jumps, one moving platform.", locked: true, unlock: "Finish a clean round at Cloud Hop to open Star Hop." }
+];
+
+var S = null; // game state, built by startRound()
+var screen = "home";
+var rafId = null;
+var lastTs = 0;
+var keys = { left: false, right: false };
+var jumpQueued = false;
+var particles = [];
+var popT = 0; // seconds since the last collect, drives the pop scale
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+function newState() {
+  return {
+    screen: "play",
+    level: 1,
+    nextStar: 1,
+    collected: [false, false, false, false, false, false],
+    player: { x: 8, y: 330 - PLAYER_H, vx: 0, vy: 0, grounded: true, lastPlatform: 0, coyote: 0 },
+    startMs: Date.now(),
+    endMs: null,
+    finished: false,
+    falls: 0
+  };
+}
+
+function homeHtml() {
+  var h = '<h1>⭐ Star Hop</h1>';
+  h += '<p class="tagline">Hop the platforms, collect the stars in order.</p>';
+  h += '<p class="subline">Six numbered stars, one little hop at a time. Follow the glow, collect them in order, and see your time at the end.</p>';
+  h += '<p><button class="btn green" onclick="StarHop.play(1)">▶ Play - Meadow Hop</button> ';
+  h += '<button class="btn plain" onclick="StarHop.how()">How to play</button></p>';
+  h += '<h2>Levels</h2>';
+  for (var i = 0; i < LEVELS.length; i++) {
+    var L = LEVELS[i];
+    if (L.locked) {
+      h += '<div class="levelcard locked"><h3>🔒 Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p><p>' + esc(L.unlock) + '</p></div>';
+    } else {
+      h += '<div class="levelcard"><h3>Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p><p><button class="btn teal small" onclick="StarHop.play(1)">Play</button></p></div>';
+    }
+  }
+  h += '<p class="quiet">A platform game that practises collecting things in order while you hop - in the layouts the game itself makes. It does not claim to train memory in general, improve school results, reading, or attention.</p>';
+  return h;
+}
+
+function howHtml() {
+  var h = '<h1>⭐ Star Hop</h1><h2>How to play</h2>';
+  h += '<div class="howpanel"><h3>1 - Hop</h3><p>Steer with the left and right arrows on screen, or the arrow keys. Jump with the big JUMP button, or the space bar.</p></div>';
+  h += '<div class="howpanel"><h3>2 - Follow the glow</h3><p>The next star to collect glows and pulses. Collect the stars in order, 1 to 6. Touch a later star first and nothing happens - it just stays where it is.</p></div>';
+  h += '<div class="howpanel"><h3>3 - Missed a jump?</h3><p>No worries - you hop back to the last platform you stood on. Nothing is lost, and you just hop again.</p></div>';
+  h += '<p>One round is one layout, about 1 to 3 minutes. There is no clock during play - your time shows at the end, just for fun.</p>';
+  h += '<p><button class="btn green" onclick="StarHop.play(1)">▶ Play - Meadow Hop</button> ';
+  h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
+  return h;
+}
+
+function playHtml() {
+  var h = '<h1>⭐ Star Hop</h1>';
+  h += '<p class="centre"><span class="sticker teal">Level 1 - Meadow Hop</span></p>';
+  h += '<p class="counter" id="counter">Stars: 0 of 6</p>';
+  h += '<div class="gamewrap"><canvas id="game" width="640" height="360"></canvas></div>';
+  h += '<div class="controls">';
+  h += '<button class="ctl" id="btn-left" aria-label="Move left">◀</button>';
+  h += '<button class="ctl jump" id="btn-jump">JUMP</button>';
+  h += '<button class="ctl" id="btn-right" aria-label="Move right">▶</button>';
+  h += '</div>';
+  h += '<p class="keysline">Keyboard: arrow keys to steer, space to jump.</p>';
+  h += '<p class="centre"><button class="quitlink" onclick="StarHop.home()">Quit to home</button></p>';
+  return h;
+}
+
+function resultsHtml() {
+  var secs = Math.round((S.endMs - S.startMs) / 1000);
+  var h = '<h1>⭐ Star Hop</h1>';
+  h += '<div class="card centre"><p class="bignum">🎉 All 6 stars!</p>';
+  h += '<p>You hopped the platforms and collected every star in order.</p>';
+  h += '<p>Time: ' + secs + ' seconds</p>';
+  h += '<p class="quiet">Time is just for fun - it is never a score.</p></div>';
+  h += '<p><button class="btn green" onclick="StarHop.play(1)">↻ Hop again</button> ';
+  h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
+  return h;
+}
+
+function render() {
+  var app = document.getElementById("app");
+  if (screen === "home") app.innerHTML = homeHtml();
+  else if (screen === "how") app.innerHTML = howHtml();
+  else if (screen === "play") {
+    app.innerHTML = playHtml();
+    wireControls();
+    startLoop();
+  } else if (screen === "results") app.innerHTML = resultsHtml();
+}
+
+function wireControls() {
+  var left = document.getElementById("btn-left");
+  var right = document.getElementById("btn-right");
+  var jump = document.getElementById("btn-jump");
+  function hold(el, on, off) {
+    el.addEventListener("pointerdown", function (e) { e.preventDefault(); el.classList.add("held"); on(); });
+    var release = function () { el.classList.remove("held"); off(); };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("pointerleave", release);
+  }
+  hold(left, function () { keys.left = true; }, function () { keys.left = false; });
+  hold(right, function () { keys.right = true; }, function () { keys.right = false; });
+  jump.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    jump.classList.add("held");
+    jumpQueued = true;
+    setTimeout(function () { jump.classList.remove("held"); }, 120);
+  });
+}
+
+function startLoop() {
+  stopLoop();
+  lastTs = 0;
+  function frame(ts) {
+    if (screen !== "play") return;
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min((ts - lastTs) / 1000, 1 / 30);
+    lastTs = ts;
+    step(dt);
+    draw();
+    rafId = window.requestAnimationFrame(frame);
+  }
+  rafId = window.requestAnimationFrame(frame);
+}
+function stopLoop() {
+  if (rafId !== null) { window.cancelAnimationFrame(rafId); rafId = null; }
+}
+
+function step(dt) {
+  if (!S || S.finished) return;
+  var p = S.player;
+  // Steering: direct velocity, so stopping is instant and kind.
+  if (keys.left && !keys.right) p.vx = -MOVE_SPEED;
+  else if (keys.right && !keys.left) p.vx = MOVE_SPEED;
+  else p.vx = 0;
+  if (jumpQueued) {
+    jumpQueued = false;
+    if (p.grounded || p.coyote > 0) {
+      p.vy = JUMP_V;
+      p.grounded = false;
+      p.coyote = 0;
+    }
+  }
+  var prevBottom = p.y + PLAYER_H;
+  p.vy += GRAVITY * dt;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  if (p.x < 0) p.x = 0;
+  if (p.x > W - PLAYER_W) p.x = W - PLAYER_W;
+  // One-way platforms: land only when falling onto a top.
+  var wasGrounded = p.grounded;
+  p.grounded = false;
+  if (p.vy >= 0) {
+    for (var i = 0; i < PLATFORMS.length; i++) {
+      var pl = PLATFORMS[i];
+      if (p.x + PLAYER_W > pl.x + 2 && p.x < pl.x + pl.w - 2) {
+        if (prevBottom <= pl.y + 1 && p.y + PLAYER_H >= pl.y) {
+          p.y = pl.y - PLAYER_H;
+          p.vy = 0;
+          p.grounded = true;
+          p.lastPlatform = i;
+          break;
+        }
+      }
+    }
+  }
+  if (p.grounded) p.coyote = 0.1;
+  else if (wasGrounded) p.coyote = 0.1;
+  else p.coyote = Math.max(0, p.coyote - dt);
+  // Fallen below the world: hop back to the start of the last
+  // platform you stood on. It costs nothing - the round just carries
+  // on. The start of the platform, not the middle, so the hop back
+  // never lands you on top of a star you have not collected yet.
+  if (p.y > H + 40) {
+    var lp = PLATFORMS[p.lastPlatform];
+    p.x = lp.x + 10;
+    p.y = lp.y - PLAYER_H;
+    p.vx = 0; p.vy = 0;
+    p.grounded = true;
+    S.falls++;
+  }
+  // Stars: collect only the next number. A wrong-order touch is a
+  // no-op on Day 1 - the star stays, nothing is collected, nothing
+  // is said. Day 2 adds the bounce and the "Not yet" line.
+  var cx = p.x + PLAYER_W / 2, cy = p.y + PLAYER_H / 2;
+  for (var s = 0; s < STARS.length; s++) {
+    var st = STARS[s];
+    if (S.collected[s]) continue;
+    var dx = cx - st.x, dy = cy - st.y;
+    if (dx * dx + dy * dy < STAR_R * STAR_R) {
+      if (st.n === S.nextStar) {
+        S.collected[s] = true;
+        S.nextStar++;
+        popT = 0;
+        burst(st.x, st.y);
+        updateCounter();
+        if (S.nextStar > 6) {
+          S.finished = true;
+          S.endMs = Date.now();
+          setTimeout(function () { screen = "results"; render(); }, 600);
+        }
+      }
+    }
+  }
+  // Particles and the collect pop.
+  popT += dt;
+  for (var q = particles.length - 1; q >= 0; q--) {
+    var pt = particles[q];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 500 * dt; pt.life -= dt;
+    if (pt.life <= 0) particles.splice(q, 1);
+  }
+}
+
+function burst(x, y) {
+  var bits = ["⭐", "✨", "💛"];
+  for (var i = 0; i < 10; i++) {
+    var a = (i / 10) * Math.PI * 2;
+    particles.push({ x: x, y: y, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120 - 60, life: 0.7, ch: bits[i % 3] });
+  }
+}
+
+function updateCounter() {
+  var el = document.getElementById("counter");
+  if (el) el.textContent = "Stars: " + (S.nextStar - 1) + " of 6";
+}
+
+function draw() {
+  var cv = document.getElementById("game");
+  if (!cv) return;
+  var ctx = cv.getContext("2d");
+  var t = Date.now() / 1000;
+  // Sky.
+  ctx.fillStyle = "#BFE8FF";
+  ctx.fillRect(0, 0, W, H);
+  ctx.font = "40px sans-serif";
+  ctx.fillText("☀️", 560, 52);
+  ctx.font = "30px sans-serif";
+  ctx.fillText("☁️", 90, 60);
+  ctx.fillText("☁️", 300, 42);
+  ctx.fillText("☁️", 480, 90);
+  // Platforms: chunky punk slabs with hard shadows.
+  for (var i = 0; i < PLATFORMS.length; i++) {
+    var pl = PLATFORMS[i];
+    ctx.fillStyle = "#161513";
+    roundRect(ctx, pl.x + 4, pl.y + 5, pl.w, pl.h, 8);
+    ctx.fill();
+    ctx.fillStyle = pl.c;
+    roundRect(ctx, pl.x, pl.y, pl.w, pl.h, 8);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#161513";
+    roundRect(ctx, pl.x, pl.y, pl.w, pl.h, 8);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(pl.x + 6, pl.y + 3, pl.w - 12, 5);
+  }
+  // Stars: the next one glows and pulses.
+  for (var s = 0; s < STARS.length; s++) {
+    var st = STARS[s];
+    if (S.collected[s]) continue;
+    var isNext = (st.n === S.nextStar);
+    var pulse = isNext ? 1 + 0.12 * Math.sin(t * 5) : 1;
+    var size = Math.round(34 * pulse);
+    if (isNext) {
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, 30 + 5 * Math.sin(t * 5), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,210,63,0.45)";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#FFD23F";
+      ctx.stroke();
+    }
+    ctx.font = size + "px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("⭐", st.x, st.y);
+    // Number badge on the star.
+    ctx.beginPath();
+    ctx.arc(st.x + 14, st.y - 14, 11, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#161513";
+    ctx.stroke();
+    ctx.fillStyle = "#161513";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText(String(st.n), st.x + 14, st.y - 13);
+  }
+  // Collect burst particles.
+  ctx.font = "16px sans-serif";
+  for (var q = 0; q < particles.length; q++) {
+    var pt = particles[q];
+    ctx.globalAlpha = Math.max(0, pt.life / 0.7);
+    ctx.fillText(pt.ch, pt.x, pt.y);
+  }
+  ctx.globalAlpha = 1;
+  // Player: a hopping frog with a soft shadow.
+  var p = S.player;
+  ctx.fillStyle = "rgba(0,0,0,0.18)";
+  ctx.beginPath();
+  ctx.ellipse(p.x + PLAYER_W / 2, p.y + PLAYER_H + 4, 14, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  var squash = p.grounded ? 1 : 1.08;
+  ctx.font = Math.round(34 * squash) + "px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("🐸", p.x + PLAYER_W / 2, p.y + PLAYER_H / 2);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function play(level) {
+  if (level !== 1) return; // Day 1: only Meadow Hop exists.
+  S = newState();
+  particles = [];
+  popT = 99;
+  keys = { left: false, right: false };
+  jumpQueued = false;
+  screen = "play";
+  render();
+}
+function home() { stopLoop(); screen = "home"; render(); }
+function how() { stopLoop(); screen = "how"; render(); }
+
+// Keyboard: arrows steer, space jumps. Prevent the page scrolling.
+window.addEventListener("keydown", function (e) {
+  if (screen !== "play") return;
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { keys.left = true; e.preventDefault(); }
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { keys.right = true; e.preventDefault(); }
+  if (e.key === " " || e.key === "ArrowUp" || e.key === "w" || e.key === "W") { jumpQueued = true; e.preventDefault(); }
+});
+window.addEventListener("keyup", function (e) {
+  if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+  if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+});
+
+// Test hook for the developer harness and the tester loop: state is
+// read for OBSERVATION only, to choose which key to press next. The
+// round is always played through the real step() physics. teleport()
+// places the player for the wrong-order and fall tests only - it is
+// never used by the game itself.
+window.__starhop = {
+  getState: function () {
+    if (!S) return { screen: screen, level: null };
+    return {
+      screen: screen, level: S.level, nextStar: S.nextStar,
+      collected: S.collected.slice(),
+      player: { x: Math.round(S.player.x), y: Math.round(S.player.y), vx: Math.round(S.player.vx), vy: Math.round(S.player.vy), grounded: S.player.grounded, lastPlatform: S.player.lastPlatform },
+      falls: S.falls, finished: S.finished,
+      elapsedMs: (S.endMs || Date.now()) - S.startMs
+    };
+  },
+  step: step,
+  start: play,
+  teleport: function (x, y) {
+    if (!S) return;
+    S.player.x = x; S.player.y = y; S.player.vx = 0; S.player.vy = 0;
+  },
+  platforms: PLATFORMS,
+  stars: STARS,
+  physics: { gravity: GRAVITY, jumpV: JUMP_V, moveSpeed: MOVE_SPEED, playerW: PLAYER_W, playerH: PLAYER_H, starR: STAR_R, W: W, H: H }
+};
+
+var StarHop = { play: play, home: home, how: how };
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, PLATFORMS: PLATFORMS, STARS: STARS };
+}
+render();
+</script>
+</body>
+</html>
