@@ -119,7 +119,7 @@ Practise looking after a garden where today shows up tomorrow. You look after on
 
 ## Star Hop
 
-Hop the platforms, collect the stars in order. Six numbered stars on one screen - follow the glow, hop in order 1 to 6, and see your time at the end, just for fun. A missed jump hops you back to the last platform you stood on, and touching a later star first bounces it back with a "Not yet" line. Day 2 build: Level 1 Meadow Hop, the respawn rule, the wrong-order bounce, keyboard and tap controls.
+Hop the platforms, collect the stars in order. Six numbered stars on one screen - follow the glow, hop in order 1 to 6, and see your time at the end, just for fun. A missed jump hops you back to the last platform you stood on, and touching a later star first bounces it back with a "Not yet" line. Day 3 build: a layout generator that deals a fresh layout every round - 12 patterns, each checked so every round can be finished clean - and Levels 2 and 3 are open: Cloud Hop (narrower platforms, longer jumps) and Star Hop (narrow platforms, longer jumps, one platform that slides). Finish a clean round - all 6 stars in order, no bounced stars, no falls - to open the next level, and earned levels stay open. Only the highest level you have opened is saved, in your own browser - nothing else.
 
 **▶️ [Play it](https://ferborva.github.io/mind-vault-demos/star-hop/)**
 

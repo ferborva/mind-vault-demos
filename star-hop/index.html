@@ -54,28 +54,28 @@
 <body>
 <div id="app"></div>
 <script>
-// Star Hop - Mind Vault Week 2 game 4 (#59), Day 2 build.
+// Star Hop - Mind Vault Week 2 game 4 (#59), Day 3 build.
 // A tiny single-screen platformer. Hop between platforms and collect
 // 6 stars in number order, 1 to 6. The next star glows and pulses so
 // you always know where to go. A missed jump hops you back to the
 // last platform you stood on - it costs nothing. No clock runs during
 // play: the time is a friendly stat on the results screen only.
 // Day 1 built: Level 1 Meadow Hop only, ONE fixed layout, the hop +
-// collect loop with keyboard AND tap controls (the big JUMP button and
-// the left / right arrows). Home + one-screen How to Play + level
-// select with Levels 2-3 locked and the unlock rule in plain words.
-// Day 2 adds: tap controls formalised and verified, the respawn rule
-// formalised (the hop back lands on the last platform stood on, at a
-// point the rule proves clear of every star - the layout no longer
-// has to carry this by hand, see #60), and the wrong-order bounce: a
-// later star bounces back with "Not yet - star 3 first!", stays where
-// it is, and counts as a wrong tap for the clean round. The ground is
-// split in two on purpose, so a fall into the gap can actually happen
-// and the respawn can be reached and tested.
-// Best-time persistence is Day 4, so Day 2 still saves nothing: no
-// localStorage writes at all. Levels 2-3 and their unlock wiring are
-// Day 3. Take Turns / Race the Clock modes are Day 4. Day 5 is the
-// tester-loop pass and deploy.
+// collect loop with keyboard AND tap controls. Day 2 formalised the
+// respawn rule (the hop back lands where the rule proves clear of
+// every star - see #60) and the wrong-order bounce.
+// Day 3 adds: the layout generator - every round deals a fresh layout
+// from 12 seeded patterns per level, and a layout is only dealt if
+// validateLayout() proves it completable through the exact jump
+// physics; Levels 2-3 (Cloud Hop, Star Hop) with narrower platforms,
+// longer jumps, and ONE slowly sliding platform at Level 3; and the
+// unlock: a clean round (all 6 in order, no wrong taps, no falls)
+// opens the next level, saved in localStorage so it survives the
+// next visit. The Day 1 fixed layout survives as Level 1's fallback -
+// the known-good layout the generator falls back to, and the
+// regression anchor for #60. Best time per level and the Take Turns /
+// Race the Clock modes are Day 4. Day 5 is the tester-loop pass and
+// deploy.
 // Do NOT add a countdown, streak, lives, coins or shop at any step.
 // The stopwatch counts up from the round start and is shown only on
 // the results screen - it is never a score, and slowness is never
@@ -86,39 +86,678 @@ var W = 640, H = 360;
 var GRAVITY = 1400, JUMP_V = -520, MOVE_SPEED = 200;
 var PLAYER_W = 26, PLAYER_H = 34;
 var STAR_R = 34;
-// One fixed Day 1 layout. Wide platforms, short jumps: every rise is
-// 52 or less and every gap is 30 or less, against a jump that clears
-// about 96 high and about 148 across. The harness proves the layout
-// completable by playing it through the real physics.
-var PLATFORMS = [
-  { x: 0,   y: 330, w: 190, h: 30, c: "#58B368", label: "ground left" },
-  { x: 140, y: 278, w: 160, h: 22, c: "#FF5DA2", label: "low pink" },
-  { x: 330, y: 226, w: 160, h: 22, c: "#2EC4B6", label: "mid teal" },
-  { x: 520, y: 278, w: 120, h: 22, c: "#FFD23F", label: "low yellow" },
-  { x: 380, y: 326, w: 140, h: 22, c: "#FF8A3D", label: "step orange" },
-  { x: 450, y: 330, w: 190, h: 30, c: "#58B368", label: "ground right" }
+// --- Layouts: generated fresh every game (Day 3) ---
+// One round is one layout, dealt fresh from a seeded set of platform
+// patterns: 12 patterns per level, each a different shape (steady
+// climb, peak, valley, switchback, low road, high road, long leaps,
+// short hops...). Level 1 keeps wide platforms and short jumps;
+// Level 2 narrows the platforms and lengthens the jumps; Level 3
+// narrows them further and puts ONE platform on a slow horizontal
+// slide. A layout is only dealt if validateLayout() proves it
+// completable: every leg jumpable through the exact jump physics,
+// every star on its platform, every respawn point clear of every
+// star, and a gap at the bottom so a fall is always possible. The
+// Day 1 fixed layout survives as Level 1's fallback - the known-good
+// layout the generator falls back to, and the regression anchor
+// for #60. Stars sit one radius above their platform's top, at a
+// horizontal offset (dx) from the platform's left edge; the offset
+// is chosen so a clear respawn point always exists on narrow
+// platforms - the star near one edge, the hop-back at the other.
+var LEVEL_PARAMS = {
+  1: { name: "Meadow Hop", wMin: 120, wMax: 190, riseMax: 52, dropMax: 60, gapMax: 60, move: false },
+  2: { name: "Cloud Hop", wMin: 100, wMax: 160, riseMax: 70, dropMax: 80, gapMax: 100, move: false },
+  3: { name: "Star Hop", wMin: 80, wMax: 140, riseMax: 77, dropMax: 90, gapMax: 110, move: true }
+};
+// The twelve shapes, shared across levels and scaled by the level's
+// parameters. riseF is the vertical profile of the four climbed
+// steps (a fraction of the level's riseMax; negative is a drop, a
+// fraction of dropMax). cx is the centre band each middle platform
+// is drawn from - the bands ARE the shape: platform 4's band sits
+// left of platform 3's, so the route comes back left along the
+// step, like the Day 1 layout. wF is the width bias.
+var PATTERNS = [
+  { name: "steady climb", riseF: [0.7, 0.7, 0.7, 0.7], cx: [[180, 260], [300, 420], [420, 560], [380, 520]], wF: [0.5, 0.5, 0.5, 0.5] },
+  { name: "peak at two", riseF: [0.9, 0.9, -0.6, -0.6], cx: [[180, 260], [300, 420], [420, 560], [380, 520]], wF: [0.5, 0.4, 0.6, 0.5] },
+  { name: "peak at three", riseF: [0.6, 0.8, 0.9, -0.8], cx: [[180, 260], [300, 420], [420, 560], [380, 520]], wF: [0.5, 0.5, 0.4, 0.6] },
+  { name: "valley", riseF: [-0.5, -0.5, 0.8, 0.8], cx: [[180, 260], [300, 420], [420, 560], [380, 520]], wF: [0.5, 0.5, 0.5, 0.5] },
+  { name: "switchback middle", riseF: [0.8, 0.6, 0.6, 0.6], cx: [[220, 300], [180, 260], [420, 560], [380, 520]], wF: [0.5, 0.5, 0.5, 0.5] },
+  { name: "switchback late", riseF: [0.7, 0.8, 0.5, 0.8], cx: [[180, 260], [320, 440], [280, 380], [380, 520]], wF: [0.5, 0.5, 0.5, 0.5] },
+  { name: "low road", riseF: [0.5, 0.5, 0.6, 0.5], cx: [[180, 260], [300, 420], [420, 560], [380, 520]], wF: [0.5, 0.5, 0.5, 0.5] },
+  { name: "high road", riseF: [0.9, 0.9, 0.9, 0.2], cx: [[180, 260], [300, 420], [420, 560], [380, 520]], wF: [0.4, 0.4, 0.4, 0.6] },
+  { name: "long leaps", riseF: [0.5, 0.5, 0.5, 0.5], cx: [[220, 300], [360, 480], [480, 580], [400, 520]], wF: [0.3, 0.3, 0.3, 0.3] },
+  { name: "short hops", riseF: [0.6, 0.6, 0.6, 0.6], cx: [[160, 220], [260, 340], [380, 480], [360, 480]], wF: [0.5, 0.5, 0.5, 0.5] },
+  { name: "up and over", riseF: [1.0, 0.6, -1.0, -0.2], cx: [[180, 260], [300, 420], [420, 560], [380, 520]], wF: [0.5, 0.5, 0.5, 0.5] },
+  { name: "tight staircase", riseF: [0.9, 0.9, 0.9, 0.9], cx: [[160, 220], [260, 340], [360, 440], [400, 500]], wF: [0.7, 0.7, 0.7, 0.7] }
 ];
-var STARS = [
-  { n: 1, x: 80,  y: 296, platform: 0 },
-  { n: 2, x: 220, y: 244, platform: 1 },
-  { n: 3, x: 410, y: 192, platform: 2 },
-  { n: 4, x: 580, y: 244, platform: 3 },
-  // Star 5 sits left of centre on step orange, not at its left edge:
-  // at x 450 it was 31px from the ground-right respawn point (centre
-  // 473, 313) - inside the 34px collect radius, so a fall collected
-  // it for free (#60). At x 434 it is 44px from that respawn, 35px
-  // from step orange's own Day 1 respawn, and out of reach of a player
-  // walking low yellow or ground right. Day 2 formalised the respawn
-  // rule (respawnPoint, below), so the layout no longer has to carry
-  // this by hand - the x 434 position stays as belt and braces.
-  { n: 5, x: 434, y: 292, platform: 4 },
-  { n: 6, x: 560, y: 296, platform: 5 }
-];
+// The known-good fallbacks, one per level, hand-checked leg by leg.
+// Level 1's is the exact Day 1 layout - star 5 at x 434, ground
+// right's respawn at 460 - so the #60 repro still runs on it.
+var FALLBACKS = {
+  1: { platforms: [
+    { x: 0, y: 330, w: 190, h: 30, c: "#58B368", label: "ground left" },
+    { x: 140, y: 278, w: 160, h: 22, c: "#FF5DA2", label: "low pink" },
+    { x: 330, y: 226, w: 160, h: 22, c: "#2EC4B6", label: "mid teal" },
+    { x: 520, y: 278, w: 120, h: 22, c: "#FFD23F", label: "low yellow" },
+    { x: 380, y: 326, w: 140, h: 22, c: "#FF8A3D", label: "step orange" },
+    { x: 450, y: 330, w: 190, h: 30, c: "#58B368", label: "ground right" }
+  ], stars: [
+    { n: 1, platform: 0, dx: 80, dy: -34 },
+    { n: 2, platform: 1, dx: 80, dy: -34 },
+    { n: 3, platform: 2, dx: 80, dy: -34 },
+    { n: 4, platform: 3, dx: 60, dy: -34 },
+    { n: 5, platform: 4, dx: 54, dy: -34 },
+    { n: 6, platform: 5, dx: 110, dy: -34 }
+  ] },
+  2: { platforms: [
+    { x: 0, y: 330, w: 190, h: 30, c: "#58B368", label: "ground left" },
+    { x: 150, y: 282, w: 150, h: 22, c: "#FF5DA2", label: "low pink" },
+    { x: 340, y: 230, w: 140, h: 22, c: "#2EC4B6", label: "mid teal" },
+    { x: 530, y: 270, w: 110, h: 22, c: "#FFD23F", label: "low yellow" },
+    { x: 390, y: 326, w: 130, h: 22, c: "#FF8A3D", label: "step orange" },
+    { x: 450, y: 330, w: 190, h: 30, c: "#58B368", label: "ground right" }
+  ], stars: [
+    { n: 1, platform: 0, dx: 80, dy: -34 },
+    { n: 2, platform: 1, dx: 75, dy: -34 },
+    { n: 3, platform: 2, dx: 70, dy: -34 },
+    { n: 4, platform: 3, dx: 55, dy: -34 },
+    { n: 5, platform: 4, dx: 40, dy: -34 },
+    { n: 6, platform: 5, dx: 110, dy: -34 }
+  ] },
+  3: { platforms: [
+    { x: 0, y: 330, w: 190, h: 30, c: "#58B368", label: "ground left" },
+    { x: 160, y: 272, w: 130, h: 22, c: "#FF5DA2", label: "low pink" },
+    { x: 340, y: 214, w: 110, h: 22, c: "#7B61FF", label: "slide", move: { min: 312, max: 340, speed: 42, dir: 1 } },
+    { x: 520, y: 272, w: 100, h: 22, c: "#FFD23F", label: "low yellow" },
+    { x: 400, y: 322, w: 120, h: 22, c: "#FF8A3D", label: "step orange" },
+    { x: 450, y: 330, w: 190, h: 30, c: "#58B368", label: "ground right" }
+  ], stars: [
+    { n: 1, platform: 0, dx: 80, dy: -34 },
+    { n: 2, platform: 1, dx: 65, dy: -34 },
+    { n: 3, platform: 2, dx: 30, dy: -34 },
+    { n: 4, platform: 3, dx: 50, dy: -34 },
+    { n: 5, platform: 4, dx: 35, dy: -34 },
+    { n: 6, platform: 5, dx: 110, dy: -34 }
+  ] }
+};
 var LEVELS = [
-  { n: 1, name: "Meadow Hop", blurb: "6 stars on wide platforms, short jumps.", locked: false, unlock: null },
-  { n: 2, name: "Cloud Hop", blurb: "Narrower platforms, longer jumps.", locked: true, unlock: "Finish a clean round at Meadow Hop to open Cloud Hop." },
-  { n: 3, name: "Star Hop", blurb: "Narrow platforms, longer jumps, one moving platform.", locked: true, unlock: "Finish a clean round at Cloud Hop to open Star Hop." }
+  { n: 1, name: "Meadow Hop", blurb: "6 stars on wide platforms, short jumps.", unlock: null },
+  { n: 2, name: "Cloud Hop", blurb: "Narrower platforms, longer jumps.", unlock: "Finish a clean round at Meadow Hop to open Cloud Hop." },
+  { n: 3, name: "Star Hop", blurb: "Narrow platforms, longer jumps, one moving platform.", unlock: "Finish a clean round at Cloud Hop to open Star Hop." }
 ];
+var LAYOUT = null; // the layout this round is playing on
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function lerp(a, b, f) { return a + (b - a) * f; }
+
+// A star's live position: its platform's current left edge plus its
+// offset. A star on a sliding platform rides along with it.
+function starPosIn(plats, star) {
+  var pl = plats[star.platform];
+  return { x: pl.x + star.dx, y: pl.y + star.dy };
+}
+function starPos(star) { return starPosIn(LAYOUT.platforms, star); }
+
+function cloneLayout(l) {
+  var ps = l.platforms.map(function (p) {
+    var c = {};
+    for (var k in p) c[k] = (k === "move") ? { min: p.move.min, max: p.move.max, speed: p.move.speed, dir: 1 } : p[k];
+    return c;
+  });
+  var ss = l.stars.map(function (s) { return { n: s.n, platform: s.platform, dx: s.dx, dy: s.dy }; });
+  return { platforms: ps, stars: ss, pattern: l.pattern, seed: l.seed, level: l.level };
+}
+
+// Exact jump math for one leg, from platform a to platform b.
+// Jump velocity -520, gravity 1400, run speed 200: the feet reach
+// height R (b's top above a's top) at t2 = (520 + sqrt(270400 -
+// 2800R)) / 1400 on the way down, and the player must be over b at
+// that moment - arrived with 15% of the window in hand, and not yet
+// past b's far edge. The takeoff spot is chosen, not assumed: the
+// player may jump from anywhere on a's top, so the check finds
+// whether ANY takeoff on a makes the leg. Matches the game's own
+// one-way landing check (2px overlap tolerance, land only while
+// falling). Coyote time is ignored - this is the conservative bound.
+function legJumpable(a, b) {
+  var R = a.y - b.y; // positive when b is higher
+  var disc = 270400 - 2800 * R;
+  if (disc < 0) return { ok: false, why: "rise " + R + "px is above the jump" };
+  var t2 = (520 + Math.sqrt(disc)) / 1400;
+  var tArrive = t2 * 0.85;
+  var lo = a.x, hi = a.x + a.w - PLAYER_W; // takeoff left edge, anywhere on a
+  var needLo, needHi; // the takeoff window this leg needs
+  if (b.x >= a.x + a.w) { // b to the right
+    needLo = (b.x + 2 - PLAYER_W) - 200 * tArrive;
+    needHi = (b.x + b.w - 2) - 200 * t2;
+  } else if (b.x + b.w <= a.x) { // b to the left
+    needLo = (b.x + 2 - PLAYER_W) + 200 * t2;
+    needHi = (b.x + b.w - 2) + 200 * tArrive;
+  } else {
+    // Overlapping: jump in place under the next platform. The
+    // window is the overlap, so a takeoff can be chosen inside it.
+    // When the overlap is narrower than the player (a 9px step),
+    // no takeoff puts the player's centre over the next platform -
+    // the window is empty, and the only takeoff is the edge of
+    // this platform nearest the next one, jumped from with the
+    // body overlapping the next platform's top.
+    var oLo = Math.max(lo, b.x - PLAYER_W / 2), oHi = Math.min(hi, b.x + b.w - PLAYER_W / 2);
+    if (oLo > oHi) { var edge = (b.x + b.w / 2 >= a.x + a.w / 2) ? hi : lo; oLo = oHi = edge; }
+    return { ok: true, window: [oLo, oHi], overlap: true };
+  }
+  var flo = Math.max(lo, needLo), fhi = Math.min(hi, needHi);
+  if (flo <= fhi + 0.5) return { ok: true, window: [flo, fhi], overlap: false };
+  return { ok: false, why: "leg " + a.label + " to " + b.label + " not jumpable (rise " + R + "px, takeoff window [" + Math.round(flo) + ", " + Math.round(fhi) + "] empty)" };
+}
+
+// Simulate one jump and say which platform the player lands on, and
+// which later stars the arc clips. Mirrors step() exactly: jump
+// velocity -520, gravity 1400, a constant horizontal speed for the
+// whole arc, x clamped to the world, one-way landing (falling,
+// crossing a top, >2px overlap, first platform in index order wins),
+// void below the world, and the star-collect check (player centre
+// within STAR_R of a star). nextStar is the star being hunted:
+// stars with a higher number are later, and the arc must not enter
+// their radius - a full jump rises 96px, so an arc to a platform
+// only a little higher can sail straight through a later star
+// sitting on a higher platform in the way (seed 6: the 2->3 arc
+// clips star 5 on plat 4 and star 6 on ground right). Returns
+// { landed, clipped }. The sliding platform (Level 3) is read at
+// its dealt x - it moves ~30px during an arc, so this is an
+// approximation for that leg, and the validator checks the slide at
+// both ends of its travel.
+function simulateJump(plats, stars, fromIdx, takeoffX, vx, nextStar) {
+  var from = plats[fromIdx];
+  var x = takeoffX, y = from.y - PLAYER_H, vy = JUMP_V;
+  var dt = 1 / 60, prevBottom = y + PLAYER_H;
+  var clipped = [];
+  function starAt() {
+    var cx = x + PLAYER_W / 2, cy = y + PLAYER_H / 2;
+    for (var s = 0; s < stars.length; s++) {
+      var st = stars[s];
+      if (st.n <= nextStar) continue;
+      var sp = starPosIn(plats, st);
+      var dx = cx - sp.x, dy = cy - sp.y;
+      if (dx * dx + dy * dy < STAR_R * STAR_R && clipped.indexOf(st.n) < 0) clipped.push(st.n);
+    }
+  }
+  starAt();
+  for (var f = 0; f < 300; f++) {
+    vy += GRAVITY * dt;
+    x += vx * dt;
+    y += vy * dt;
+    if (x < 0) x = 0;
+    if (x > W - PLAYER_W) x = W - PLAYER_W;
+    starAt();
+    if (vy >= 0) {
+      for (var i = 0; i < plats.length; i++) {
+        var pl = plats[i];
+        if (x + PLAYER_W > pl.x + 2 && x < pl.x + pl.w - 2) {
+          if (prevBottom <= pl.y + 1 && y + PLAYER_H >= pl.y) return { landed: i, clipped: clipped };
+        }
+      }
+    }
+    prevBottom = y + PLAYER_H;
+    if (y > H + 40) return { landed: -1, clipped: clipped };
+  }
+  return { landed: -1, clipped: clipped };
+}
+
+// Simulate one drop: the player walks off a platform's edge and
+// falls straight down (no jump, no steering), and say which platform
+// they land on. Mirrors step() exactly: gravity 1400, one-way
+// landing (falling, crossing a top, >2px overlap, first platform in
+// index order wins), void below the world. edgeX is the player's
+// left edge at the moment they leave the platform - the right edge
+// (a.x + a.w - 2) or the left edge (a.x - PLAYER_W + 2). Returns the
+// platform index, or -1 for the void.
+function simulateDrop(plats, fromIdx, edgeX) {
+  var from = plats[fromIdx];
+  var x = edgeX, y = from.y - PLAYER_H, vy = 0;
+  var dt = 1 / 60, prevBottom = y + PLAYER_H;
+  for (var f = 0; f < 300; f++) {
+    vy += GRAVITY * dt;
+    y += vy * dt;
+    if (vy >= 0) {
+      for (var i = 0; i < plats.length; i++) {
+        var pl = plats[i];
+        if (x + PLAYER_W > pl.x + 2 && x < pl.x + pl.w - 2) {
+          if (prevBottom <= pl.y + 1 && y + PLAYER_H >= pl.y) return i;
+        }
+      }
+    }
+    prevBottom = y + PLAYER_H;
+    if (y > H + 40) return -1;
+  }
+  return -1;
+}
+
+// The landing only, for callers that do not care about the arc.
+function simulateLanding(plats, fromIdx, takeoffX, vx) {
+  return simulateJump(plats, [], fromIdx, takeoffX, vx, 0).landed;
+}
+
+// Takeoff candidates for one leg, as (left edge, horizontal speed)
+// pairs a player would actually try: the ends and middle of the
+// leg's feasible window, jumping in place and drifting toward the
+// target. The validator and the harness both use these, so the
+// layout a human can clear and the layout the autopilot clears are
+// the same layout.
+function takeoffCandidates(a, b, leg) {
+  var dir = (b.x + b.w / 2 >= a.x + a.w / 2) ? 1 : -1;
+  var cands = [];
+  if (!leg.window) return cands;
+  var lo = leg.window[0], hi = leg.window[1], mid = (lo + hi) / 2;
+  var xs = [mid, lo, hi];
+  for (var i = 0; i < xs.length; i++) {
+    var x = Math.max(a.x, Math.min(a.x + a.w - PLAYER_W, xs[i]));
+    cands.push({ x: x, vx: dir * MOVE_SPEED });
+    if (leg.overlap) cands.push({ x: x, vx: 0 });
+  }
+  return cands;
+}
+
+// The respawn rule, parameterised by layout (Day 2's rule, unchanged
+// in substance): the hop back lands on the last platform stood on,
+// at the leftmost point whose player centre sits clear of EVERY
+// star's collect radius (STAR_R + 4 margin). If no point on the
+// platform is fully clear (a narrow Level 3 platform can do this),
+// fall back to the point furthest from every star.
+function respawnPointFor(plats, stars, pi) {
+  var pl = plats[pi];
+  var bestX = pl.x + 10, bestD = -1;
+  for (var x = pl.x + 10; x <= pl.x + pl.w - PLAYER_W; x += 2) {
+    var cx = x + PLAYER_W / 2, cy = pl.y - PLAYER_H / 2;
+    var d = Infinity;
+    for (var s = 0; s < stars.length; s++) {
+      var sp = starPosIn(plats, stars[s]);
+      var dx = cx - sp.x, dy = cy - sp.y;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < d) d = dist;
+    }
+    if (d > bestD) { bestD = d; bestX = x; }
+    if (d >= STAR_R + 4) return x;
+  }
+  return bestX;
+}
+function respawnPoint(pi) { return respawnPointFor(LAYOUT.platforms, LAYOUT.stars, pi); }
+
+// The completability guarantee: a layout is only dealt if every leg
+// is jumpable through the exact jump physics, every star sits on its
+// platform, no two platforms overlap, a gap at the bottom lets a
+// fall happen, and every platform's respawn point sits clear of
+// every star's collect radius. The sliding platform (Level 3) is
+// checked at both ends of its travel. Returns a list of problems;
+// empty means the layout is good to deal.
+function validateLayout(plats, stars, level) {
+  var problems = [];
+  var P = LEVEL_PARAMS[level];
+  if (!P) return ["unknown level " + level];
+  if (plats.length !== 6) problems.push("need 6 platforms, have " + plats.length);
+  if (stars.length !== 6) problems.push("need 6 stars, have " + stars.length);
+  for (var s = 0; s < stars.length; s++) {
+    var st = stars[s], pl = plats[st.platform];
+    if (!pl) { problems.push("star " + st.n + " has no platform"); continue; }
+    if (st.n !== s + 1) problems.push("star " + st.n + " out of order at index " + s);
+    var pos = starPosIn(plats, st);
+    if (pos.x < pl.x + 8 || pos.x > pl.x + pl.w - 8) problems.push("star " + st.n + " off its platform (x " + Math.round(pos.x) + ")");
+    if (Math.abs(pos.y - (pl.y - STAR_R)) > 3) problems.push("star " + st.n + " not one radius above its platform");
+    if (s === 0) {
+      // Star 1 must sit clear of the spawn point (player centre 21,
+      // 313), or the round would start with a star already collected.
+      var dSpawn = Math.sqrt(Math.pow(pos.x - 21, 2) + Math.pow(pos.y - 313, 2));
+      if (dSpawn <= STAR_R) problems.push("star 1 is collected at the spawn (dist " + Math.round(dSpawn * 10) / 10 + ")");
+    }
+  }
+  for (var i = 0; i < plats.length; i++) {
+    var q = plats[i];
+    if (q.x < 0 || q.x + q.w > W) problems.push("platform " + i + " off the screen");
+    if (q.y < 100 || q.y > 330) problems.push("platform " + i + " y " + q.y + " out of range");
+    if (i > 0 && i < 5 && (q.w < P.wMin || q.w > P.wMax)) problems.push("platform " + i + " width " + q.w + " outside " + P.wMin + "-" + P.wMax);
+  }
+  // No two platforms overlap - except a deliberate step, where one
+  // platform's top sits a few px above the next one's and their
+  // rectangles meet (the Day 1 step orange onto ground right is a
+  // 4px step). Two tops within 4px of each other, overlapping in x,
+  // would read as one merged slab and land ambiguously.
+  for (var a = 0; a < plats.length; a++) for (var b = a + 1; b < plats.length; b++) {
+    var A = plats[a], B = plats[b];
+    if (Math.abs(A.y - B.y) < 4 && A.x < B.x + B.w - 4 && B.x < A.x + A.w - 4 && A.y < B.y + B.h - 2 && B.y < A.y + A.h - 2)
+      problems.push("platforms " + a + " and " + b + " overlap");
+  }
+  // A fall must always be possible: from the ground, a jump peaks
+  // 96px up, so only platforms with their tops below that peak
+  // (y > 233) can catch a ground jump. There must be a 40px stretch
+  // of x that none of those platforms covers - the shaft a missed
+  // jump falls through to the respawn.
+  var bands = [];
+  for (var bi = 0; bi < plats.length; bi++) {
+    if (plats[bi].y > 233) bands.push([plats[bi].x, plats[bi].x + plats[bi].w]);
+  }
+  bands.sort(function (u, v) { return u[0] - v[0]; });
+  var widest = bands.length ? bands[0][0] : W, cur = bands.length ? bands[0][1] : 0;
+  for (var bj = 1; bj < bands.length; bj++) {
+    if (bands[bj][0] > cur) widest = Math.max(widest, bands[bj][0] - cur);
+    cur = Math.max(cur, bands[bj][1]);
+  }
+  widest = Math.max(widest, W - cur);
+  if (widest < 40) problems.push("no shaft for a fall (widest gap " + Math.round(widest) + "px)");
+  // Legs: checked at both ends of the slide, where the gaps are
+  // widest. Respawn clearance: checked at every 1px of the slide -
+  // the closest approach of a sliding star to a respawn point can
+  // sit mid-travel, not at an end, so the ends alone do not prove
+  // it. At 1px samples, requiring 36px proves more than the 34px
+  // radius everywhere (the distance is 1-Lipschitz in the star's x).
+  var mv = -1;
+  for (var m = 0; m < plats.length; m++) if (plats[m].move) mv = m;
+  function variantAt(x) {
+    if (mv < 0) return plats;
+    return plats.map(function (p, idx) { var c = {}; for (var k in p) c[k] = p[k]; if (idx === mv) c.x = x; return c; });
+  }
+  var legVariants = mv >= 0 ? [variantAt(plats[mv].move.min), variantAt(plats[mv].move.max)] : [plats];
+  for (var v = 0; v < legVariants.length; v++) {
+    var vp = legVariants[v];
+    var tag = mv >= 0 ? (v === 0 ? "slide left" : "slide right") : "";
+    for (var l = 1; l < 6; l++) {
+      var leg = legJumpable(vp[l - 1], vp[l]);
+      if (!leg.ok) problems.push("leg " + l + " to " + (l + 1) + (tag ? " (" + tag + ")" : "") + ": " + leg.why);
+      else if (vp[l].y < vp[l - 1].y || Math.min(vp[l - 1].x + vp[l - 1].w, vp[l].x + vp[l].w) - Math.max(vp[l - 1].x, vp[l].x) <= 0) {
+        // A jump leg: the target is higher, or there is a horizontal
+        // gap to cross at the same height (L3 seed 3: plat 1 and
+        // plat 2 sit at the same height with a 100px gap - the
+        // player must jump it, not walk off the edge). The jump must
+        // land on the target, not on a higher platform shadowing it,
+        // and its arc must not clip a later star. (Seed 6: plat 4
+        // at y 280 sits above plat 3 at y 292 and catches the 2->3
+        // jump, so the player lands on plat 4 and must cross it -
+        // clipping star 5. And the one takeoff that does land on
+        // plat 3 arcs straight through star 5 and star 6. A detour
+        // across a later star's platform breaks clean
+        // completability, so the direct leg has to land true and
+        // fly clear.)
+        var cands = takeoffCandidates(vp[l - 1], vp[l], leg);
+        var landed = false, landedOn = -1, clipped = [];
+        for (var c = 0; c < cands.length && !landed; c++) {
+          var sim = simulateJump(vp, stars, l - 1, cands[c].x, cands[c].vx, l + 1);
+          landedOn = sim.landed;
+          if (sim.landed === l && sim.clipped.length === 0) landed = true;
+          else if (sim.landed === l) clipped = sim.clipped;
+        }
+        if (!landed) {
+          if (landedOn === l) problems.push("leg " + l + " to " + (l + 1) + (tag ? " (" + tag + ")" : "") + ": the only takeoffs landing on platform " + l + " clip star " + clipped.join(", "));
+          else problems.push("leg " + l + " to " + (l + 1) + (tag ? " (" + tag + ")" : "") + ": no takeoff lands on platform " + l + " (best lands on " + (landedOn < 0 ? "the void" : "platform " + landedOn) + ")");
+        }
+      }
+      else if (vp[l].y > vp[l - 1].y) {
+        // Drop leg: walking off the edge must land on the target,
+        // not on a platform sitting between them. (L1 seed 4: the
+        // drop from plat 4 to ground right is caught by plat 3,
+        // which sits between them, so the player loops plat 4 ->
+        // plat 3 -> plat 4 forever. L3 seed 7: the drop from plat 4
+        // is caught by the sliding plat 3.) The autopilot walks off
+        // the edge over the target's span, so the drop is simulated
+        // from those edges, falling straight down.
+        var da = vp[l - 1], db = vp[l];
+        var dropEdges = [];
+        if (da.x + da.w >= db.x && da.x + da.w <= db.x + db.w) dropEdges.push(da.x + da.w - 2);
+        if (da.x >= db.x && da.x <= db.x + db.w) dropEdges.push(da.x - PLAYER_W + 2);
+        if (dropEdges.length === 0) dropEdges.push((db.x + db.w / 2 >= da.x + da.w / 2) ? da.x + da.w - 2 : da.x - PLAYER_W + 2);
+        var dropped = false, droppedOn = -1;
+        for (var dd = 0; dd < dropEdges.length && !dropped; dd++) {
+          droppedOn = simulateDrop(vp, l - 1, dropEdges[dd]);
+          if (droppedOn === l) dropped = true;
+        }
+        if (!dropped) problems.push("leg " + l + " to " + (l + 1) + (tag ? " (" + tag + ")" : "") + ": the drop lands on " + (droppedOn < 0 ? "the void" : "platform " + droppedOn) + ", not platform " + l);
+      }
+    }
+  }
+  // Cross-slide takeoff: when the slide is a pure interceptor -
+  // neither the platform jumped from nor the target - one takeoff
+  // must land on the target at BOTH ends of the slide's travel.
+  // The per-variant check above only asks whether some takeoff
+  // works at each end, and different takeoffs can win at each end
+  // (L3 seed 7 leg 5->6: takeoff 414 wins with the slide left,
+  // takeoff 323 wins with it right, and none wins at both). The
+  // autopilot commits to one takeoff, so it ping-pongs between
+  // them and never jumps. When the slide is the target the player
+  // times the jump (mid-travel), and when it is the takeoff
+  // platform the player rides it, so those legs keep the
+  // per-variant check only.
+  if (mv >= 0) {
+    for (var l2 = 1; l2 < 6; l2++) {
+      if (mv === l2 - 1 || mv === l2) continue;
+      var a2 = plats[l2 - 1], b2 = plats[l2];
+      var isJump2 = b2.y < a2.y || Math.min(a2.x + a2.w, b2.x + b2.w) - Math.max(a2.x, b2.x) <= 0;
+      if (!isJump2) continue;
+      var leg2 = legJumpable(a2, b2);
+      if (!leg2.ok) continue; // already flagged per-variant
+      var cands2 = takeoffCandidates(a2, b2, leg2);
+      var winsBoth = false, winLeft = -1, winRight = -1;
+      for (var c2 = 0; c2 < cands2.length; c2++) {
+        var okL = false, okR = false;
+        for (var v2 = 0; v2 < legVariants.length; v2++) {
+          var sim2 = simulateJump(legVariants[v2], stars, l2 - 1, cands2[c2].x, cands2[c2].vx, l2 + 1);
+          var ok2 = sim2.landed === l2 && sim2.clipped.length === 0;
+          if (v2 === 0) { okL = ok2; if (ok2) winLeft = Math.round(cands2[c2].x); }
+          else { okR = ok2; if (ok2) winRight = Math.round(cands2[c2].x); }
+        }
+        if (okL && okR) { winsBoth = true; break; }
+      }
+      if (!winsBoth) problems.push("leg " + l2 + " to " + (l2 + 1) + ": no single takeoff lands on platform " + l2 + " at both ends of the slide" + (winLeft >= 0 || winRight >= 0 ? " (takeoff " + winLeft + " wins slide left, takeoff " + winRight + " wins slide right)" : ""));
+    }
+  }
+  // Walking lines: while the player walks a platform to its star and
+  // on to the next leg, a later star must not hang over that
+  // platform's walking line. A star sits one radius above its own
+  // platform, so when two platforms are only a few px apart in
+  // height the upper platform's star hangs into the lower
+  // platform's walking space (seed 6: star 5 on plat 4 at y 248
+  // hangs 26px above the player's centre on plat 3, so walking to
+  // star 4 clips star 5). The player's centre walks the line
+  // y = platform top - 17, from 13px inside each edge. A later star
+  // (n > the star on this platform) within STAR_R of that line is a
+  // problem. Checked at both ends of the slide, like the legs.
+  for (var v3 = 0; v3 < legVariants.length; v3++) {
+    var vp3 = legVariants[v3];
+    var tag3 = mv >= 0 ? (v3 === 0 ? "slide left" : "slide right") : "";
+    for (var pi3 = 0; pi3 < vp3.length; pi3++) {
+      var pl3 = vp3[pi3];
+      var walkY = pl3.y - PLAYER_H / 2;
+      var wxLo = pl3.x + PLAYER_W / 2, wxHi = pl3.x + pl3.w - PLAYER_W / 2;
+      for (var si3 = 0; si3 < stars.length; si3++) {
+        var st3 = stars[si3];
+        if (st3.n <= pi3 + 1) continue; // the star on this platform, or already collected
+        var sp3 = starPosIn(vp3, st3);
+        var dx3 = 0;
+        if (sp3.x < wxLo) dx3 = wxLo - sp3.x;
+        else if (sp3.x > wxHi) dx3 = sp3.x - wxHi;
+        var dy3 = Math.abs(walkY - sp3.y);
+        var d3 = Math.sqrt(dx3 * dx3 + dy3 * dy3);
+        if (d3 < STAR_R) problems.push("star " + st3.n + " hangs over platform " + pi3 + "'s walking line (dist " + Math.round(d3 * 10) / 10 + ")" + (tag3 ? " (" + tag3 + ")" : ""));
+      }
+    }
+  }
+  var sampleXs = [null];
+  if (mv >= 0) {
+    sampleXs = [];
+    for (var sx = plats[mv].move.min; sx <= plats[mv].move.max; sx += 1) sampleXs.push(sx);
+  }
+  for (var s2 = 0; s2 < sampleXs.length; s2++) {
+    var vp2 = variantAt(sampleXs[s2]);
+    var need = mv >= 0 ? STAR_R + 2 : STAR_R;
+    for (var pi = 0; pi < vp2.length; pi++) {
+      var rx = respawnPointFor(vp2, stars, pi);
+      var rcx = rx + PLAYER_W / 2, rcy = vp2[pi].y - PLAYER_H / 2;
+      for (var si = 0; si < stars.length; si++) {
+        var sp = starPosIn(vp2, stars[si]);
+        var ddx = rcx - sp.x, ddy = rcy - sp.y;
+        var dd = Math.sqrt(ddx * ddx + ddy * ddy);
+        if (dd <= need) problems.push("respawn on platform " + pi + " collects star " + stars[si].n + " for free (dist " + Math.round(dd * 10) / 10 + ")" + (mv >= 0 ? " (slide x " + sampleXs[s2] + ")" : ""));
+      }
+    }
+  }
+  return problems;
+}
+
+// Build one layout from one pattern and one seed. Returns null when
+// the build cannot be repaired into a valid shape - the generator
+// then tries another seed. A leg that fails is repaired first by
+// shifting the new platform toward the previous one, then by lowering
+// it; the validator is still the arbiter.
+function buildLayout(level, seed, patternIdx) {
+  var P = LEVEL_PARAMS[level];
+  var rng = mulberry32(seed);
+  var pat = (typeof patternIdx === "number") ? PATTERNS[patternIdx] : PATTERNS[((seed % PATTERNS.length) + PATTERNS.length) % PATTERNS.length];
+  var colours = ["#FF5DA2", "#2EC4B6", "#FFD23F", "#FF8A3D"];
+  var plats = [{ x: 0, y: 330, w: 190, h: 30, c: "#58B368", label: "ground left" }];
+  for (var i = 1; i <= 4; i++) {
+    var w = Math.round(lerp(P.wMin, P.wMax, pat.wF[i - 1]) * (0.9 + rng() * 0.2));
+    w = Math.max(P.wMin, Math.min(P.wMax, w));
+    var band = pat.cx[i - 1];
+    var cx = band[0] + rng() * (band[1] - band[0]);
+    var x = Math.round(cx - w / 2);
+    x = Math.max(0, Math.min(W - w, x));
+    var rise = pat.riseF[i - 1] >= 0 ? pat.riseF[i - 1] * P.riseMax : pat.riseF[i - 1] * P.dropMax;
+    var y = Math.round(plats[i - 1].y - rise * (0.85 + rng() * 0.3));
+    y = Math.max(110, Math.min(320, y));
+    var pl = { x: x, y: y, w: w, h: 22, c: colours[i - 1], label: "p" + i };
+    var leg = legJumpable(plats[i - 1], pl);
+    var tries = 0;
+    while (!leg.ok && tries < 10) {
+      if (tries % 2 === 0) {
+        var dir = (plats[i - 1].x + plats[i - 1].w / 2) - (pl.x + pl.w / 2);
+        pl.x += (dir > 0 ? 15 : -15);
+        pl.x = Math.max(0, Math.min(W - pl.w, pl.x));
+      } else {
+        pl.y = Math.min(320, pl.y + 10);
+      }
+      leg = legJumpable(plats[i - 1], pl);
+      tries++;
+    }
+    if (!leg.ok) return null;
+    plats.push(pl);
+  }
+  plats.push({ x: W - 190, y: 330, w: 190, h: 30, c: "#58B368", label: "ground right" });
+  if (!legJumpable(plats[4], plats[5]).ok) return null;
+  // Level 3's sliding platform: a middle platform, alternating by
+  // pattern, sliding slowly so it stays trackable, not guesswork.
+  if (P.move) {
+    var mi = (PATTERNS.indexOf(pat) % 2 === 0) ? 2 : 3;
+    var mp = plats[mi];
+    var travel = 28;
+    mp.move = { min: Math.max(0, mp.x - travel), max: Math.min(W - mp.w, mp.x + travel), speed: 42, dir: 1 };
+    mp.c = "#7B61FF";
+    mp.label = "slide";
+  }
+  // Stars, one per platform, in order. The offset is drawn from the
+  // zones that leave a clear respawn point: near an edge when the
+  // platform is narrow (the star at one end, the hop-back at the
+  // other), anywhere when it is wide enough for both ends to clear.
+  // Star 1 has one more rule: it must sit clear of the spawn point
+  // (player centre 21, 313), or the round would start collected.
+  var stars = [];
+  for (var s = 0; s < 6; s++) {
+    var spl = plats[s];
+    var dxMin = (s === 0) ? 55 : 30;
+    var leftHi = Math.min(spl.w - 30, spl.w - 47);
+    var rightLo = 57, rightHi = spl.w - 30;
+    var dx;
+    if (leftHi >= dxMin && rightHi >= rightLo) {
+      dx = (rng() < 0.5) ? dxMin + rng() * (leftHi - dxMin) : rightLo + rng() * (rightHi - rightLo);
+    } else if (leftHi >= dxMin) {
+      dx = dxMin + rng() * (leftHi - dxMin);
+    } else {
+      dx = rightLo + rng() * Math.max(0, rightHi - rightLo);
+    }
+    stars.push({ n: s + 1, platform: s, dx: Math.round(dx), dy: -STAR_R });
+  }
+  return { platforms: plats, stars: stars, pattern: pat.name, seed: seed, level: level };
+}
+
+// Deal a layout: try the seeded pattern until one validates, keeping
+// the pattern and re-drawing the jitter on each retry, then fall back
+// to the level's known-good layout. The fallback is the guarantee's
+// backstop - a round is always dealt.
+// Repair a layout's walking-line violations by moving the
+// offending stars along their own platform. A star on an upper
+// platform hangs over a lower platform's walking line when the two
+// platforms are close in height and their x-ranges overlap (L1 "up
+// and over" and "peak at three" fail on this more than anything
+// else). The star's dx is a free parameter - it only has to stay on
+// its own platform - so sliding it clear of the walking line fixes
+// the violation without touching the platforms. Returns a repaired
+// layout, or null when no dx on the platform clears every
+// violation for that star. The caller re-validates the result, so a
+// repair that creates a new problem (respawn, arc clip) is caught.
+function repairWalkingLines(plats, stars, level) {
+  var moved = false;
+  var newStars = stars.map(function (s) { var c = {}; for (var k in s) c[k] = s[k]; return c; });
+  for (var pi = 0; pi < plats.length; pi++) {
+    var pl = plats[pi];
+    var walkY = pl.y - PLAYER_H / 2;
+    var wxLo = pl.x + PLAYER_W / 2, wxHi = pl.x + pl.w - PLAYER_W / 2;
+    for (var si = 0; si < newStars.length; si++) {
+      var st = newStars[si];
+      if (st.n <= pi + 1) continue;
+      var sp = starPosIn(plats, st);
+      var dx = 0;
+      if (sp.x < wxLo) dx = wxLo - sp.x;
+      else if (sp.x > wxHi) dx = sp.x - wxHi;
+      var dy = Math.abs(walkY - sp.y);
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= STAR_R + 2) continue;
+      // The star must move horizontally clear of the walking line.
+      var need = Math.sqrt(Math.max(0, (STAR_R + 2) * (STAR_R + 2) - dy * dy));
+      var q = plats[st.platform];
+      var lo = q.x + 30, hi = q.x + q.w - 30;
+      var leftX = wxLo - need, rightX = wxHi + need;
+      var target = null;
+      if (leftX >= lo && leftX <= hi) target = leftX;
+      else if (rightX >= lo && rightX <= hi) target = rightX;
+      else if (leftX < lo && rightX > hi) target = null;
+      else target = (Math.abs(sp.x - leftX) < Math.abs(sp.x - rightX)) ? Math.max(lo, leftX) : Math.min(hi, rightX);
+      if (target === null) return null;
+      // The new dx must keep the star on its platform.
+      var ndx = Math.round(target - q.x);
+      if (ndx < 30 || ndx > q.w - 30) return null;
+      st.dx = ndx;
+      moved = true;
+    }
+  }
+  if (!moved) return null;
+  return { platforms: plats, stars: newStars, pattern: "repaired", seed: 0, level: level };
+}
+
+function generateLayout(level, seed) {
+  var patternIdx = ((seed % PATTERNS.length) + PATTERNS.length) % PATTERNS.length;
+  for (var attempt = 0; attempt < 40; attempt++) {
+    var built = buildLayout(level, seed + attempt * 7919, patternIdx);
+    if (!built) continue;
+    if (validateLayout(built.platforms, built.stars, level).length === 0) return built;
+    var repaired = repairWalkingLines(built.platforms, built.stars, level);
+    if (repaired) {
+      repaired.pattern = built.pattern; repaired.seed = built.seed;
+      if (validateLayout(repaired.platforms, repaired.stars, level).length === 0) return repaired;
+    }
+  }
+  var fb = FALLBACKS[level];
+  return { platforms: fb.platforms, stars: fb.stars, pattern: "fallback", seed: seed, level: level };
+}
+
+// --- Unlock: the only thing Star Hop saves (Day 3) ---
+// Highest level unlocked, 1-3, in localStorage only. Best time per
+// level is Day 4 - nothing else is saved.
+var UNLOCK_KEY = "starhop.unlocked.v1";
+function storeGet(k) { try { if (typeof localStorage === "undefined") return null; return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { if (typeof localStorage === "undefined") return; localStorage.setItem(k, v); } catch (e) {} }
+function loadUnlocked() { var v = parseInt(storeGet(UNLOCK_KEY), 10); return (v >= 1 && v <= 3) ? v : 1; }
+var unlocked = loadUnlocked();
+function nextSeed() { return ((Date.now() % 100000) * 7919 + Math.floor(Math.random() * 100000)) | 0; }
 
 var S = null; // game state, built by startRound()
 var screen = "home";
@@ -131,20 +770,24 @@ var popT = 0; // seconds since the last collect, drives the pop scale
 
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
 
-function newState() {
+function newState(level, layout) {
   return {
     screen: "play",
-    level: 1,
+    level: level,
+    layoutSeed: layout.seed,
+    pattern: layout.pattern,
     nextStar: 1,
     collected: [false, false, false, false, false, false],
     player: { x: 8, y: 330 - PLAYER_H, vx: 0, vy: 0, grounded: true, lastPlatform: 0, coyote: 0 },
     startMs: Date.now(),
     endMs: null,
     finished: false,
+    clean: null, // decided at the finish: no wrong taps and no falls
+    unlockedNext: false,
     falls: 0,
     wrongTaps: 0,
     touching: [false, false, false, false, false, false],
-    bounceStar: -1, // index into STARS, or -1 when nothing is bouncing
+    bounceStar: -1, // index into the stars list, or -1 when nothing is bouncing
     bounceT: 99,
     notice: "", // the "Not yet" line, shown briefly after a wrong-order touch
     noticeT: 99
@@ -155,15 +798,16 @@ function homeHtml() {
   var h = '<h1>⭐ Star Hop</h1>';
   h += '<p class="tagline">Hop the platforms, collect the stars in order.</p>';
   h += '<p class="subline">Six numbered stars, one little hop at a time. Follow the glow, collect them in order, and see your time at the end.</p>';
-  h += '<p><button class="btn green" onclick="StarHop.play(1)">▶ Play - Meadow Hop</button> ';
+  var top = LEVELS[unlocked - 1];
+  h += '<p><button class="btn green" onclick="StarHop.play(' + top.n + ')">▶ Play - ' + esc(top.name) + '</button> ';
   h += '<button class="btn plain" onclick="StarHop.how()">How to play</button></p>';
   h += '<h2>Levels</h2>';
   for (var i = 0; i < LEVELS.length; i++) {
     var L = LEVELS[i];
-    if (L.locked) {
+    if (L.n > unlocked) {
       h += '<div class="levelcard locked"><h3>🔒 Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p><p>' + esc(L.unlock) + '</p></div>';
     } else {
-      h += '<div class="levelcard"><h3>Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p><p><button class="btn teal small" onclick="StarHop.play(1)">Play</button></p></div>';
+      h += '<div class="levelcard"><h3>Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p><p><button class="btn teal small" onclick="StarHop.play(' + L.n + ')">Play</button></p></div>';
     }
   }
   h += '<p class="quiet">A platform game that practises collecting things in order while you hop - in the layouts the game itself makes. It does not claim to train memory in general, improve school results, reading, or attention.</p>';
@@ -175,15 +819,15 @@ function howHtml() {
   h += '<div class="howpanel"><h3>1 - Hop</h3><p>Steer with the left and right arrows on screen, or the arrow keys. Jump with the big JUMP button, or the space bar.</p></div>';
   h += '<div class="howpanel"><h3>2 - Follow the glow</h3><p>The next star to collect glows and pulses. Collect the stars in order, 1 to 6. Touch a later star first and it bounces back with "Not yet - star 3 first!" - it stays where it is, and you just hop to the right one.</p></div>';
   h += '<div class="howpanel"><h3>3 - Missed a jump?</h3><p>No worries - you hop back to the last platform you stood on. Nothing is lost, and you just hop again.</p></div>';
-  h += '<p>One round is one layout, about 1 to 3 minutes. There is no clock during play - your time shows at the end, just for fun.</p>';
-  h += '<p><button class="btn green" onclick="StarHop.play(1)">▶ Play - Meadow Hop</button> ';
+  h += '<p>One round is one layout, about 1 to 3 minutes. Every game deals a fresh layout, so no two games play the same. Finish a clean round - all 6 stars in order, no bounced stars, no falls - to open the next level. Level 3 has one platform that slides - hop on when it is close. There is no clock during play - your time shows at the end, just for fun.</p>';
+  h += '<p><button class="btn green" onclick="StarHop.play(' + unlocked + ')">▶ Play - ' + esc(LEVELS[unlocked - 1].name) + '</button> ';
   h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
   return h;
 }
 
 function playHtml() {
   var h = '<h1>⭐ Star Hop</h1>';
-  h += '<p class="centre"><span class="sticker teal">Level 1 - Meadow Hop</span></p>';
+  h += '<p class="centre"><span class="sticker teal">Level ' + S.level + ' - ' + esc(LEVELS[S.level - 1].name) + '</span></p>';
   h += '<p class="counter" id="counter">Stars: 0 of 6</p>';
   h += '<div class="gamewrap"><canvas id="game" width="640" height="360"></canvas></div>';
   h += '<div class="controls">';
@@ -201,9 +845,18 @@ function resultsHtml() {
   var h = '<h1>⭐ Star Hop</h1>';
   h += '<div class="card centre"><p class="bignum">🎉 All 6 stars!</p>';
   h += '<p>You hopped the platforms and collected every star in order.</p>';
+  if (S.unlockedNext) {
+    var NL = LEVELS[S.level];
+    h += '<p><strong>Level ' + NL.n + ' - ' + esc(NL.name) + ' is open!</strong> A clean round opened it.</p>';
+  } else if (S.clean) {
+    h += '<p>Clean round - every hop landed.</p>';
+  } else if (S.level < 3) {
+    var NX = LEVELS[S.level];
+    h += '<p>Level ' + NX.n + ' - ' + esc(NX.name) + ' opens with a clean round: all 6 stars in order, no bounced stars, no falls.</p>';
+  }
   h += '<p>Time: ' + secs + ' seconds</p>';
   h += '<p class="quiet">Time is just for fun - it is never a score.</p></div>';
-  h += '<p><button class="btn green" onclick="StarHop.play(1)">↻ Hop again</button> ';
+  h += '<p><button class="btn green" onclick="StarHop.play(' + S.level + ')">↻ Hop again</button> ';
   h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
   return h;
 }
@@ -258,35 +911,21 @@ function stopLoop() {
   if (rafId !== null) { window.cancelAnimationFrame(rafId); rafId = null; }
 }
 
-// The respawn rule, formalised (Day 2). The hop back lands on the last
-// platform stood on, at the leftmost point whose player centre sits
-// clear of EVERY star's collect radius (STAR_R + 4 margin), so no
-// respawn can ever collect a star for free. The layout no longer has
-// to carry this by hand: #60 was a hand-placed star position (star 5
-// moved from x 450 to x 434); the rule now proves it for every
-// platform, and the harness checks all 6 platforms x 6 stars. If no
-// point on the platform is fully clear (a narrow Day 3 platform could
-// do this), fall back to the point furthest from every star.
-function respawnPoint(pi) {
-  var pl = PLATFORMS[pi];
-  var bestX = pl.x + 10, bestD = -1;
-  for (var x = pl.x + 10; x <= pl.x + pl.w - PLAYER_W; x += 2) {
-    var cx = x + PLAYER_W / 2, cy = pl.y - PLAYER_H / 2;
-    var d = Infinity;
-    for (var s = 0; s < STARS.length; s++) {
-      var dx = cx - STARS[s].x, dy = cy - STARS[s].y;
-      var dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < d) d = dist;
-    }
-    if (d > bestD) { bestD = d; bestX = x; }
-    if (d >= STAR_R + 4) return x;
-  }
-  return bestX;
-}
-
 function step(dt) {
   if (!S || S.finished) return;
   var p = S.player;
+  // Sliding platforms (Level 3): glide slowly, and carry a player
+  // standing on them along. The star on a sliding platform rides
+  // with it, because star positions are read from the platform.
+  for (var mi = 0; mi < LAYOUT.platforms.length; mi++) {
+    var mp = LAYOUT.platforms[mi];
+    if (!mp.move) continue;
+    var oldX = mp.x;
+    mp.x += mp.move.speed * mp.move.dir * dt;
+    if (mp.x <= mp.move.min) { mp.x = mp.move.min; mp.move.dir = 1; }
+    if (mp.x >= mp.move.max) { mp.x = mp.move.max; mp.move.dir = -1; }
+    if (p.grounded && p.lastPlatform === mi) p.x += mp.x - oldX;
+  }
   // Steering: direct velocity, so stopping is instant and kind.
   if (keys.left && !keys.right) p.vx = -MOVE_SPEED;
   else if (keys.right && !keys.left) p.vx = MOVE_SPEED;
@@ -309,8 +948,8 @@ function step(dt) {
   var wasGrounded = p.grounded;
   p.grounded = false;
   if (p.vy >= 0) {
-    for (var i = 0; i < PLATFORMS.length; i++) {
-      var pl = PLATFORMS[i];
+    for (var i = 0; i < LAYOUT.platforms.length; i++) {
+      var pl = LAYOUT.platforms[i];
       if (p.x + PLAYER_W > pl.x + 2 && p.x < pl.x + pl.w - 2) {
         if (prevBottom <= pl.y + 1 && p.y + PLAYER_H >= pl.y) {
           p.y = pl.y - PLAYER_H;
@@ -329,7 +968,7 @@ function step(dt) {
   // on, at the point the respawn rule picks. It costs nothing - the
   // round just carries on.
   if (p.y > H + 40) {
-    var lp = PLATFORMS[p.lastPlatform];
+    var lp = LAYOUT.platforms[p.lastPlatform];
     p.x = respawnPoint(p.lastPlatform);
     p.y = lp.y - PLAYER_H;
     p.vx = 0; p.vy = 0;
@@ -343,20 +982,29 @@ function step(dt) {
   // S.touching: one entry into the star is one wrong tap, however
   // long the player stands against it.
   var cx = p.x + PLAYER_W / 2, cy = p.y + PLAYER_H / 2;
-  for (var s = 0; s < STARS.length; s++) {
-    var st = STARS[s];
+  for (var s = 0; s < LAYOUT.stars.length; s++) {
+    var st = LAYOUT.stars[s];
     if (S.collected[s]) continue;
-    var dx = cx - st.x, dy = cy - st.y;
+    var sp = starPos(st);
+    var dx = cx - sp.x, dy = cy - sp.y;
     if (dx * dx + dy * dy < STAR_R * STAR_R) {
       if (st.n === S.nextStar) {
         S.collected[s] = true;
         S.nextStar++;
         popT = 0;
-        burst(st.x, st.y);
+        burst(sp.x, sp.y);
         updateCounter();
         if (S.nextStar > 6) {
           S.finished = true;
           S.endMs = Date.now();
+          // A clean round - all 6 in order, no wrong taps, no falls -
+          // opens the next level, and the unlock is saved.
+          S.clean = (S.wrongTaps === 0 && S.falls === 0);
+          if (S.clean && S.level === unlocked && unlocked < 3) {
+            unlocked = unlocked + 1;
+            storeSet(UNLOCK_KEY, String(unlocked));
+            S.unlockedNext = true;
+          }
           setTimeout(function () { screen = "results"; render(); }, 600);
         }
       } else if (!S.touching[s]) {
@@ -410,8 +1058,20 @@ function draw() {
   ctx.fillText("☁️", 300, 42);
   ctx.fillText("☁️", 480, 90);
   // Platforms: chunky punk slabs with hard shadows.
-  for (var i = 0; i < PLATFORMS.length; i++) {
-    var pl = PLATFORMS[i];
+  for (var i = 0; i < LAYOUT.platforms.length; i++) {
+    var pl = LAYOUT.platforms[i];
+    // A sliding platform shows its track, so the movement reads as
+    // a path to time, not as guesswork.
+    if (pl.move) {
+      ctx.strokeStyle = "rgba(22,21,19,0.35)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pl.move.min, pl.y + pl.h + 8);
+      ctx.lineTo(pl.move.max + pl.w, pl.y + pl.h + 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.fillStyle = "#161513";
     roundRect(ctx, pl.x + 4, pl.y + 5, pl.w, pl.h, 8);
     ctx.fill();
@@ -428,17 +1088,18 @@ function draw() {
   // Stars: the next one glows and pulses. A wrong-order touch makes
   // the star wobble in place (visual only - its collect position
   // never moves) for half a second.
-  for (var s = 0; s < STARS.length; s++) {
-    var st = STARS[s];
+  for (var s = 0; s < LAYOUT.stars.length; s++) {
+    var st = LAYOUT.stars[s];
     if (S.collected[s]) continue;
+    var sp = starPos(st);
     var isNext = (st.n === S.nextStar);
     var pulse = isNext ? 1 + 0.12 * Math.sin(t * 5) : 1;
     var size = Math.round(34 * pulse);
     var wob = (s === S.bounceStar && S.bounceT < 0.5) ? Math.sin(S.bounceT * 40) * 6 * (1 - S.bounceT / 0.5) : 0;
-    var sx = st.x + wob;
+    var sx = sp.x + wob;
     if (isNext) {
       ctx.beginPath();
-      ctx.arc(st.x, st.y, 30 + 5 * Math.sin(t * 5), 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y, 30 + 5 * Math.sin(t * 5), 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255,210,63,0.45)";
       ctx.fill();
       ctx.lineWidth = 3;
@@ -448,10 +1109,10 @@ function draw() {
     ctx.font = size + "px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("⭐", sx, st.y);
+    ctx.fillText("⭐", sx, sp.y);
     // Number badge on the star.
     ctx.beginPath();
-    ctx.arc(sx + 14, st.y - 14, 11, 0, Math.PI * 2);
+    ctx.arc(sx + 14, sp.y - 14, 11, 0, Math.PI * 2);
     ctx.fillStyle = "#fff";
     ctx.fill();
     ctx.lineWidth = 2.5;
@@ -459,7 +1120,7 @@ function draw() {
     ctx.stroke();
     ctx.fillStyle = "#161513";
     ctx.font = "bold 14px sans-serif";
-    ctx.fillText(String(st.n), sx + 14, st.y - 13);
+    ctx.fillText(String(st.n), sx + 14, sp.y - 13);
   }
   // The "Not yet" notice: a white pill at the top of the screen for
   // about a second and a half after a wrong-order touch.
@@ -515,9 +1176,13 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function play(level) {
-  if (level !== 1) return; // Day 1: only Meadow Hop exists.
-  S = newState();
+function play(level, seed, layoutOverride) {
+  if (typeof level !== "number" || level < 1 || level > unlocked) return; // locked levels refuse
+  var s = (typeof seed === "number") ? seed : nextSeed();
+  // Every game deals a fresh layout. The override is for the test
+  // hook only (the #60 repro deals the known-good fallback).
+  LAYOUT = cloneLayout(layoutOverride || generateLayout(level, s));
+  S = newState(level, LAYOUT);
   particles = [];
   popT = 99;
   keys = { left: false, right: false };
@@ -546,9 +1211,15 @@ window.addEventListener("keyup", function (e) {
 // places the player for the wrong-order and fall tests only - it is
 // never used by the game itself. respawnPoint() is exposed so the
 // harness can check the rule for every platform x every star.
+// platforms / stars are LIVE getters: the stars on a sliding platform
+// move with it, so a harness must re-read them each step. start()
+// takes an optional seed (play(level, seed)) for a deterministic
+// layout; startFallback(level) deals the level's known-good layout.
+// generateLayout / validateLayout / legJumpable are exposed so the
+// harness can sweep the generator without playing.
 window.__starhop = {
   getState: function () {
-    if (!S) return { screen: screen, level: null };
+    if (!S) return { screen: screen, level: null, unlocked: unlocked };
     return {
       screen: screen, level: S.level, nextStar: S.nextStar,
       collected: S.collected.slice(),
@@ -556,24 +1227,76 @@ window.__starhop = {
       falls: S.falls, finished: S.finished,
       wrongTaps: S.wrongTaps, notice: S.notice,
       noticeT: Math.round(S.noticeT * 100) / 100, bounceStar: S.bounceStar,
-      elapsedMs: (S.endMs || Date.now()) - S.startMs
+      elapsedMs: (S.endMs || Date.now()) - S.startMs,
+      layoutSeed: S.layoutSeed, pattern: S.pattern,
+      unlocked: unlocked, clean: S.clean, unlockedNext: S.unlockedNext
     };
   },
   step: step,
   start: play,
+  startFallback: function (level) {
+    var fb = FALLBACKS[level];
+    play(level, 0, { platforms: fb.platforms, stars: fb.stars, pattern: "fallback", seed: 0, level: level });
+  },
   teleport: function (x, y) {
     if (!S) return;
     S.player.x = x; S.player.y = y; S.player.vx = 0; S.player.vy = 0;
   },
-  platforms: PLATFORMS,
-  stars: STARS,
+  get platforms() { return LAYOUT ? LAYOUT.platforms : []; },
+  get stars() {
+    if (!LAYOUT) return [];
+    return LAYOUT.stars.map(function (s) { var p = starPos(s); return { n: s.n, x: p.x, y: p.y, platform: s.platform }; });
+  },
   respawnPoint: respawnPoint,
+  respawnPointFor: respawnPointFor,
+  generateLayout: generateLayout,
+  validateLayout: validateLayout,
+  legJumpable: legJumpable,
+  // Simulate one jump from a platform in the CURRENT layout: which
+  // platform the player lands on, and which later stars the arc
+  // clips. The harness uses it to pick a takeoff that lands on the
+  // goal and flies clear.
+  landingPlatform: function (fromIdx, takeoffX, vx) { return simulateLanding(LAYOUT.platforms, fromIdx, takeoffX, vx); },
+  jumpSim: function (fromIdx, takeoffX, vx, nextStar) { return simulateJump(LAYOUT.platforms, LAYOUT.stars, fromIdx, takeoffX, vx, nextStar); },
+  // Simulate one drop from a platform's edge in the CURRENT layout:
+  // which platform the player lands on. The harness uses it to pick
+  // a drop edge that lands on the goal, not just the nearest one.
+  dropSim: function (fromIdx, edgeX) { return simulateDrop(LAYOUT.platforms, fromIdx, edgeX); },
+  // Does this takeoff land on the goal with a clean arc at BOTH
+  // ends of the slide's travel? The slide moves, so a takeoff that
+  // lands true with the slide at one end can be caught by it at the
+  // other (L3 seed 7: takeoff 323 lands on the slide when it is at
+  // its min). The autopilot only accepts a takeoff that wins at both
+  // ends, so the choice does not flip as the slide moves.
+  jumpWinsBothEnds: function (fromIdx, takeoffX, vx, nextStar, goalIdx) {
+    var plats = LAYOUT.platforms;
+    var mv = -1;
+    for (var i = 0; i < plats.length; i++) if (plats[i].move) { mv = i; break; }
+    // The slide only needs the both-ends check when it is a pure
+    // interceptor - neither the platform jumped from nor the target.
+    // When it is the target the player times the jump (mid-travel),
+    // and when it is the takeoff platform the player rides it.
+    var positions = (mv < 0 || mv === fromIdx || mv === goalIdx) ? [null] : [plats[mv].move.min, plats[mv].move.max];
+    for (var p = 0; p < positions.length; p++) {
+      var vp = plats;
+      if (positions[p] !== null) {
+        vp = plats.slice();
+        var slid = {}; for (var k in plats[mv]) slid[k] = plats[mv][k];
+        slid.x = positions[p];
+        vp[mv] = slid;
+      }
+      var sim = simulateJump(vp, LAYOUT.stars, fromIdx, takeoffX, vx, nextStar);
+      if (sim.landed !== goalIdx || sim.clipped.length !== 0) return false;
+    }
+    return true;
+  },
+  takeoffCandidates: takeoffCandidates,
   physics: { gravity: GRAVITY, jumpV: JUMP_V, moveSpeed: MOVE_SPEED, playerW: PLAYER_W, playerH: PLAYER_H, starR: STAR_R, W: W, H: H }
 };
 
 var StarHop = { play: play, home: home, how: how };
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, PLATFORMS: PLATFORMS, STARS: STARS };
+  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, LEVEL_PARAMS: LEVEL_PARAMS, PATTERNS: PATTERNS, FALLBACKS: FALLBACKS, generateLayout: generateLayout, buildLayout: buildLayout, validateLayout: validateLayout, legJumpable: legJumpable, respawnPointFor: respawnPointFor, simulateLanding: simulateLanding, simulateJump: simulateJump, simulateDrop: simulateDrop, takeoffCandidates: takeoffCandidates, jumpWinsBothEnds: window.__starhop.jumpWinsBothEnds };
 }
 render();
 </script>
