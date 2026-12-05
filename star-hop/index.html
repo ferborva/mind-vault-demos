@@ -82,8 +82,16 @@
 // together-modes from #59, Take Turns (swap the hopper every star,
 // the other player calls the next star) and Race the Clock (each
 // player hops the same layout on their own, both times shown side by
-// side at the end, no winner, no loser). Day 5 is the tester-loop
-// pass and deploy.
+// side at the end, no winner, no loser). Day 5 fixes the validator
+// gap the tester loop filed as #61: a drop leg's only way down could
+// fall through a later star out of order (Day 3: L1 seed 370, L2
+// seed 154; Day 4 re-test: five confirmed instances), so the round
+// could never be clean. simulateDrop now also reports the stars the
+// fall clips, checked sequentially the way step() collects - a drop
+// that passes the next star and then a following star still collects
+// both in order (L1 seed 106) - and the validator rejects a drop
+// that clips a later star, so the repair loop can repair it. The
+// tester-loop pass and deploy follow.
 // Do NOT add a countdown, streak, lives, coins or shop at any step.
 // The stopwatch counts up from the round start and is shown only on
 // the results screen - it is never a score, and slowness is never
@@ -318,31 +326,62 @@ function simulateJump(plats, stars, fromIdx, takeoffX, vx, nextStar) {
 
 // Simulate one drop: the player walks off a platform's edge and
 // falls straight down (no jump, no steering), and say which platform
-// they land on. Mirrors step() exactly: gravity 1400, one-way
-// landing (falling, crossing a top, >2px overlap, first platform in
-// index order wins), void below the world. edgeX is the player's
-// left edge at the moment they leave the platform - the right edge
-// (a.x + a.w - 2) or the left edge (a.x - PLAYER_W + 2). Returns the
-// platform index, or -1 for the void.
-function simulateDrop(plats, fromIdx, edgeX) {
+// they land on and which later stars the fall clips. Mirrors step()
+// exactly: gravity 1400, one-way landing (falling, crossing a top,
+// >2px overlap, first platform in index order wins), void below the
+// world, and the star-collect check (player centre within STAR_R of
+// a star). edgeX is the player's left edge at the moment they leave
+// the platform - the right edge (a.x + a.w - 2) or the left edge
+// (a.x - PLAYER_W + 2). nextStar is the star being hunted: the check
+// is sequential, the way step() collects - a star touched while it
+// is the next star is collected and the hunt moves on, so a drop
+// that passes the next star and then a following star collects both
+// in order (L1 seed 106 does exactly that, and stays legal). Only a
+// touch of a star that is NOT the current next star is a clip: it
+// bounces the star out of order, so the round can never be clean
+// (Day 3: L1 seed 370 and L2 seed 154, whose only drop falls
+// through star 5 while star 4 is still next). Returns
+// { landed, clipped }.
+function simulateDropFull(plats, stars, fromIdx, edgeX, nextStar) {
   var from = plats[fromIdx];
   var x = edgeX, y = from.y - PLAYER_H, vy = 0;
   var dt = 1 / 60, prevBottom = y + PLAYER_H;
+  var next = nextStar, clipped = [];
+  function starAt() {
+    var cx = x + PLAYER_W / 2, cy = y + PLAYER_H / 2;
+    for (var s = 0; s < stars.length; s++) {
+      var st = stars[s];
+      if (st.n < next) continue;
+      var sp = starPosIn(plats, st);
+      var dx = cx - sp.x, dy = cy - sp.y;
+      if (dx * dx + dy * dy < STAR_R * STAR_R) {
+        if (st.n === next) next++;
+        else if (clipped.indexOf(st.n) < 0) clipped.push(st.n);
+      }
+    }
+  }
+  starAt();
   for (var f = 0; f < 300; f++) {
     vy += GRAVITY * dt;
     y += vy * dt;
+    starAt();
     if (vy >= 0) {
       for (var i = 0; i < plats.length; i++) {
         var pl = plats[i];
         if (x + PLAYER_W > pl.x + 2 && x < pl.x + pl.w - 2) {
-          if (prevBottom <= pl.y + 1 && y + PLAYER_H >= pl.y) return i;
+          if (prevBottom <= pl.y + 1 && y + PLAYER_H >= pl.y) return { landed: i, clipped: clipped };
         }
       }
     }
     prevBottom = y + PLAYER_H;
-    if (y > H + 40) return -1;
+    if (y > H + 40) return { landed: -1, clipped: clipped };
   }
-  return -1;
+  return { landed: -1, clipped: clipped };
+}
+
+// The landing only, for callers that do not care about the fall.
+function simulateDrop(plats, fromIdx, edgeX) {
+  return simulateDropFull(plats, [], fromIdx, edgeX, 0).landed;
 }
 
 // The landing only, for callers that do not care about the arc.
@@ -528,12 +567,20 @@ function validateLayout(plats, stars, level) {
           if ((nearRight && da.x + da.w - 2 <= W - PLAYER_W) || (!nearRight && da.x - PLAYER_W + 2 >= 0))
             dropEdges.push(nearRight ? da.x + da.w - 2 : da.x - PLAYER_W + 2);
         }
-        var dropped = false, droppedOn = -1;
+        var dropped = false, droppedOn = -1, landedTarget = false, dropClipped = [];
         for (var dd = 0; dd < dropEdges.length && !dropped; dd++) {
-          droppedOn = simulateDrop(vp, l - 1, dropEdges[dd]);
-          if (droppedOn === l) dropped = true;
+          var dsim = simulateDropFull(vp, stars, l - 1, dropEdges[dd], l + 1);
+          droppedOn = dsim.landed;
+          if (dsim.landed === l) {
+            landedTarget = true;
+            if (dsim.clipped.length === 0) dropped = true;
+            else if (dropClipped.length === 0) dropClipped = dsim.clipped;
+          }
         }
-        if (!dropped) problems.push("leg " + l + " to " + (l + 1) + (tag ? " (" + tag + ")" : "") + ": the drop lands on " + (droppedOn < 0 ? "the void" : "platform " + droppedOn) + ", not platform " + l);
+        if (!dropped) {
+          if (landedTarget) problems.push("leg " + l + " to " + (l + 1) + (tag ? " (" + tag + ")" : "") + ": the only drops landing on platform " + l + " clip star " + dropClipped.join(", "));
+          else problems.push("leg " + l + " to " + (l + 1) + (tag ? " (" + tag + ")" : "") + ": the drop lands on " + (droppedOn < 0 ? "the void" : "platform " + droppedOn) + ", not platform " + l);
+        }
       }
     }
   }
@@ -1713,7 +1760,7 @@ window.__starhop = {
 
 var StarHop = { play: play, home: home, how: how, setMode: setMode, raceLeg2: raceLeg2 };
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, LEVEL_PARAMS: LEVEL_PARAMS, PATTERNS: PATTERNS, FALLBACKS: FALLBACKS, generateLayout: generateLayout, buildLayout: buildLayout, validateLayout: validateLayout, legJumpable: legJumpable, repairLayout: repairLayout, repairWalkingLines: repairWalkingLines, respawnPointFor: respawnPointFor, simulateLanding: simulateLanding, simulateJump: simulateJump, simulateDrop: simulateDrop, takeoffCandidates: takeoffCandidates, jumpWinsBothEnds: window.__starhop.jumpWinsBothEnds };
+  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, LEVEL_PARAMS: LEVEL_PARAMS, PATTERNS: PATTERNS, FALLBACKS: FALLBACKS, generateLayout: generateLayout, buildLayout: buildLayout, validateLayout: validateLayout, legJumpable: legJumpable, repairLayout: repairLayout, repairWalkingLines: repairWalkingLines, respawnPointFor: respawnPointFor, simulateLanding: simulateLanding, simulateJump: simulateJump, simulateDrop: simulateDrop, simulateDropFull: simulateDropFull, takeoffCandidates: takeoffCandidates, jumpWinsBothEnds: window.__starhop.jumpWinsBothEnds };
 }
 render();
 </script>
