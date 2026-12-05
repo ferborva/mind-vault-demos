@@ -73,9 +73,17 @@
 // opens the next level, saved in localStorage so it survives the
 // next visit. The Day 1 fixed layout survives as Level 1's fallback -
 // the known-good layout the generator falls back to, and the
-// regression anchor for #60. Best time per level and the Take Turns /
-// Race the Clock modes are Day 4. Day 5 is the tester-loop pass and
-// deploy.
+// regression anchor for #60. Day 4 adds: a fuller repair loop for the
+// generator (the Day 3 sweep dealt the fallback on 120 of 500 Level 1
+// seeds and 75 of 500 Level 3 seeds - the repair below fixes the
+// first problem the validator names instead of re-drawing the same
+// doomed shape); best time per level, saved on clean rounds only and
+// shown on the home level cards and the results screen; and the two
+// together-modes from #59, Take Turns (swap the hopper every star,
+// the other player calls the next star) and Race the Clock (each
+// player hops the same layout on their own, both times shown side by
+// side at the end, no winner, no loser). Day 5 is the tester-loop
+// pass and deploy.
 // Do NOT add a countdown, streak, lives, coins or shop at any step.
 // The stopwatch counts up from the round start and is shown only on
 // the results screen - it is never a score, and slowness is never
@@ -503,10 +511,23 @@ function validateLayout(plats, stars, level) {
         // the edge over the target's span, so the drop is simulated
         // from those edges, falling straight down.
         var da = vp[l - 1], db = vp[l];
+        // A drop edge is only a way down if the player can walk to
+        // it: the right edge needs room to walk off before the world
+        // wall (the player stops at x 614), and the left edge needs
+        // room before the left wall (x 0). A platform that runs past
+        // the wall traps a player who walks to its right edge - they
+        // stand at the wall, still on the platform, forever (L1
+        // seed 6: p4 ends at 624, the player waits at 614 and the
+        // round never finishes). The drop is simulated from the
+        // edges a player can actually reach.
         var dropEdges = [];
-        if (da.x + da.w >= db.x && da.x + da.w <= db.x + db.w) dropEdges.push(da.x + da.w - 2);
-        if (da.x >= db.x && da.x <= db.x + db.w) dropEdges.push(da.x - PLAYER_W + 2);
-        if (dropEdges.length === 0) dropEdges.push((db.x + db.w / 2 >= da.x + da.w / 2) ? da.x + da.w - 2 : da.x - PLAYER_W + 2);
+        if (da.x + da.w >= db.x && da.x + da.w <= db.x + db.w && da.x + da.w - 2 <= W - PLAYER_W) dropEdges.push(da.x + da.w - 2);
+        if (da.x >= db.x && da.x <= db.x + db.w && da.x - PLAYER_W + 2 >= 0) dropEdges.push(da.x - PLAYER_W + 2);
+        if (dropEdges.length === 0) {
+          var nearRight = (db.x + db.w / 2 >= da.x + da.w / 2);
+          if ((nearRight && da.x + da.w - 2 <= W - PLAYER_W) || (!nearRight && da.x - PLAYER_W + 2 >= 0))
+            dropEdges.push(nearRight ? da.x + da.w - 2 : da.x - PLAYER_W + 2);
+        }
         var dropped = false, droppedOn = -1;
         for (var dd = 0; dd < dropEdges.length && !dropped; dd++) {
           droppedOn = simulateDrop(vp, l - 1, dropEdges[dd]);
@@ -733,6 +754,270 @@ function repairWalkingLines(plats, stars, level) {
   return { platforms: plats, stars: newStars, pattern: "repaired", seed: 0, level: level };
 }
 
+// --- Repair: a fuller repair loop (Day 4) ---
+// buildLayout can place platforms whose legs pass the simple
+// legJumpable check but fail the full validator - an arc clips a
+// later star, a higher platform shadows the landing, a drop is
+// caught between platforms, a sliding star sweeps over a respawn
+// point, the bottom has no shaft for a fall. The generator's 40
+// attempts mostly re-draw the same doomed shape: the Day 3 sweep
+// dealt the fallback on 120 of 500 Level 1 seeds and 75 of 500
+// Level 3 seeds. The repair below takes a failing layout and fixes
+// the first problem the validator names, trying a few small moves
+// of the named star or platform and keeping the move that leaves
+// the fewest problems. A star's dx and a platform's x/y are the
+// free parameters - moving them never changes the pattern, only the
+// jitter. The validator stays the arbiter: a repair that creates a
+// new problem is caught on the next round, and a layout the loop
+// cannot fix in 8 rounds is abandoned for the next attempt.
+function repairCandidates(cur, problem) {
+  var plats = cur.platforms, stars = cur.stars;
+  var m, cands = [];
+  function starEnds(si) {
+    var st = stars[si];
+    var pl = plats[st.platform];
+    var ends = [30, pl.w - 30];
+    var out = [];
+    for (var i = 0; i < ends.length; i++) {
+      var dx = Math.max(30, Math.min(pl.w - 30, ends[i]));
+      if (dx !== st.dx) out.push({ star: si, dx: dx });
+    }
+    return out;
+  }
+  function shiftPlat(pi, dx, dy) {
+    var pl = plats[pi];
+    var nx = Math.max(0, Math.min(W - pl.w, pl.x + dx));
+    var ny = Math.max(100, Math.min(330, pl.y + dy));
+    if (nx === pl.x && ny === pl.y) return null;
+    return { plat: pi, x: nx, y: ny };
+  }
+  function asMutations(list) {
+    return list.map(function (c) {
+      return function (ps, ss) {
+        if (c.star !== undefined) ss[c.star].dx = c.dx;
+        if (c.plat !== undefined) {
+          ps[c.plat].x = c.x; ps[c.plat].y = c.y;
+          // A sliding platform carries its travel range with it, or
+          // the game snaps it back to the old range on the first
+          // frame and the repair never takes.
+          if (ps[c.plat].move) {
+            var dx = c.x - plats[c.plat].x;
+            ps[c.plat].move = { min: ps[c.plat].move.min + dx, max: ps[c.plat].move.max + dx, speed: ps[c.plat].move.speed, dir: 1 };
+          }
+        }
+      };
+    });
+  }
+  // A star hangs over a walking line, or an arc clips a later star:
+  // the named star moves to an end of its own platform, or its
+  // platform steps aside or drops so the star clears the line or the
+  // arc. The platform move is the one that saves the layouts where
+  // the star's platform sits directly over the walking line and no
+  // dx on it clears - the star has nowhere to go on its own
+  // platform. For a clipped arc the target platform of the leg can
+  // also move - a different leg flies a different arc.
+  m = problem.match(/star (\d+) hangs over platform \d+'s walking line/) ||
+      problem.match(/clip star (\d+)/);
+  if (m) {
+    var si = parseInt(m[1], 10) - 1;
+    var list = starEnds(si);
+    var sp = shiftPlat(stars[si].platform, -20, 0), sq = shiftPlat(stars[si].platform, 20, 0);
+    if (sp) list.push(sp);
+    if (sq) list.push(sq);
+    var sd = shiftPlat(stars[si].platform, 0, 12);
+    if (sd) list.push(sd);
+    var lm = problem.match(/leg (\d+) to \d+/);
+    if (lm) {
+      var lt = parseInt(lm[1], 10);
+      var l1 = shiftPlat(lt, -20, 0), l2 = shiftPlat(lt, 20, 0);
+      if (l1) list.push(l1);
+      if (l2) list.push(l2);
+    }
+    return asMutations(list.slice(0, 6));
+  }
+  // A respawn collects a star for free: the named star moves to an
+  // end of its platform, or its platform steps aside, or the
+  // platform respawned onto steps aside - a sliding star sweeps
+  // across a neighbour's respawn point, and the neighbour moving
+  // 20px is often the move that clears it.
+  m = problem.match(/respawn on platform (\d+) collects star (\d+) for free/);
+  if (m) {
+    var rp = parseInt(m[1], 10), rs = parseInt(m[2], 10) - 1;
+    var listR = starEnds(rs);
+    var r1 = shiftPlat(stars[rs].platform, -20, 0), r2 = shiftPlat(stars[rs].platform, 20, 0);
+    if (r1) listR.push(r1);
+    if (r2) listR.push(r2);
+    var r3 = shiftPlat(rp, -20, 0), r4 = shiftPlat(rp, 20, 0);
+    if (r3) listR.push(r3);
+    if (r4) listR.push(r4);
+    return asMutations(listR.slice(0, 4));
+  }
+  // A jump lands on the wrong platform, or on the void: the
+  // shadowing platform drops or steps aside, or the target steps
+  // toward the platform jumped from. A drop is caught between
+  // platforms: the same moves, on the catcher or the target. The
+  // two problem shapes name the platforms in opposite order - the
+  // jump names the target first, the drop names the catcher first -
+  // so they are read separately.
+  m = problem.match(/no takeoff lands on platform (\d+) \(best lands on platform (\d+)\)/);
+  if (m) {
+    var targetA = parseInt(m[1], 10), landedA = parseInt(m[2], 10);
+    var listA = [];
+    var downA = shiftPlat(landedA, 0, 12), downA2 = shiftPlat(landedA, 0, 24);
+    if (downA) listA.push(downA);
+    if (downA2) listA.push(downA2);
+    var leftA = shiftPlat(landedA, -40, 0), rightA = shiftPlat(landedA, 40, 0);
+    if (leftA) listA.push(leftA);
+    if (rightA) listA.push(rightA);
+    var towardA = shiftPlat(targetA, (plats[targetA].x + plats[targetA].w / 2 > plats[targetA - 1].x + plats[targetA - 1].w / 2) ? -20 : 20, 0);
+    if (towardA) listA.push(towardA);
+    return asMutations(listA.slice(0, 5));
+  }
+  m = problem.match(/the drop lands on platform (\d+), not platform (\d+)/);
+  if (m) {
+    var landedB = parseInt(m[1], 10), targetB = parseInt(m[2], 10);
+    var listB = [];
+    var downB = shiftPlat(landedB, 0, 12), downB2 = shiftPlat(landedB, 0, 24);
+    if (downB) listB.push(downB);
+    if (downB2) listB.push(downB2);
+    var leftB = shiftPlat(landedB, -40, 0), rightB = shiftPlat(landedB, 40, 0);
+    if (leftB) listB.push(leftB);
+    if (rightB) listB.push(rightB);
+    var towardB = shiftPlat(targetB, (plats[targetB].x + plats[targetB].w / 2 > plats[targetB - 1].x + plats[targetB - 1].w / 2) ? -20 : 20, 0);
+    if (towardB) listB.push(towardB);
+    return asMutations(listB.slice(0, 5));
+  }
+  m = problem.match(/no takeoff lands on platform (\d+) \(best lands on the void\)/);
+  if (m) {
+    var t2 = parseInt(m[1], 10);
+    var list2 = [];
+    var tw = shiftPlat(t2, (plats[t2].x + plats[t2].w / 2 > plats[t2 - 1].x + plats[t2 - 1].w / 2) ? -40 : 40, 0);
+    if (tw) list2.push(tw);
+    var tw2 = shiftPlat(t2, (plats[t2].x + plats[t2].w / 2 > plats[t2 - 1].x + plats[t2 - 1].w / 2) ? -20 : 20, 0);
+    if (tw2) list2.push(tw2);
+    var dn = shiftPlat(t2, 0, 12);
+    if (dn) list2.push(dn);
+    return asMutations(list2);
+  }
+  // No shaft for a fall: a low platform steps aside to open a gap,
+  // steps far aside, or rises out of the low band altogether - the
+  // shaft only counts platforms with their tops below the jump's
+  // peak, so lifting one above that line opens the shaft where it
+  // stood. Each low platform is tried in turn, so the move lands on
+  // the platform that actually covers the gap.
+  if (problem.indexOf("no shaft for a fall") === 0) {
+    var list3 = [];
+    for (var pi = 1; pi <= 4 && list3.length < 6; pi++) {
+      if (plats[pi].y <= 233) continue;
+      var s1 = shiftPlat(pi, -40, 0), s2 = shiftPlat(pi, 40, 0), s3 = shiftPlat(pi, 0, -20);
+      if (s1) list3.push(s1);
+      if (s2 && list3.length < 6) list3.push(s2);
+      if (s3 && list3.length < 6) list3.push(s3);
+    }
+    return asMutations(list3);
+  }
+  // Two platforms overlap: the later one drops or steps aside.
+  m = problem.match(/platforms \d+ and (\d+) overlap/);
+  if (m) {
+    var b = parseInt(m[1], 10);
+    var list4 = [];
+    var bd = shiftPlat(b, 0, 12);
+    if (bd) list4.push(bd);
+    var bl = shiftPlat(b, -20, 0), br = shiftPlat(b, 20, 0);
+    if (bl) list4.push(bl);
+    if (br) list4.push(br);
+    return asMutations(list4.slice(0, 3));
+  }
+  // A leg is not jumpable at all, or no single takeoff wins at both
+  // ends of the slide: the target steps toward the platform jumped
+  // from, or drops a little.
+  m = problem.match(/leg (\d+) to \d+/) || problem.match(/no single takeoff lands on platform (\d+) at both ends/);
+  if (m) {
+    var t3 = parseInt(m[1], 10);
+    var list5 = [];
+    var tt = shiftPlat(t3, (plats[t3].x + plats[t3].w / 2 > plats[t3 - 1].x + plats[t3 - 1].w / 2) ? -20 : 20, 0);
+    if (tt) list5.push(tt);
+    var td = shiftPlat(t3, 0, 12);
+    if (td) list5.push(td);
+    return asMutations(list5);
+  }
+  return [];
+}
+
+// A layout's repair score: the problem count dominates (1000 per
+// problem), and each problem adds its own badness - how far short
+// of the bar it falls. A shaft 37px wide scores better than a shaft
+// 0px wide, and a star 33px from a walking line scores better than
+// one 13px away, so the loop can climb toward a fix one move at a
+// time instead of giving up whenever a single move cannot clear a
+// problem outright. Binary problems (a leg, a drop, an overlap)
+// score a flat 50. The score is what the loop minimises; the count
+// alone cannot see progress inside one remaining problem.
+function problemScore(problems) {
+  var s = problems.length * 1000;
+  for (var i = 0; i < problems.length; i++) {
+    var p = problems[i];
+    var g = p.match(/widest gap (\d+)px/);
+    if (g) { s += Math.max(0, 40 - parseInt(g[1], 10)); continue; }
+    var d = p.match(/\(dist ([\d.]+)\)/);
+    if (d) {
+      var need = (p.indexOf("walking line") >= 0) ? 34 : 36;
+      s += Math.max(0, need - parseFloat(d[1]));
+      continue;
+    }
+    s += 50;
+  }
+  return s;
+}
+
+function repairLayout(plats, stars, level) {
+  var cur = cloneLayout({ platforms: plats, stars: stars, pattern: "repaired", seed: 0, level: level });
+  var curProblems = validateLayout(cur.platforms, cur.stars, level);
+  var curScore = problemScore(curProblems);
+  // A repair can fix the named problem while creating another one -
+  // lifting a low platform opens the fall shaft but stretches its
+  // leg, so the score stays level and a strict-improvement rule
+  // would give up with one problem left. The loop below also takes
+  // a sideways step (same score, a problem set it has not seen
+  // before, at most three per layout) so the next round can fix the
+  // problem the sideways step created. The visited set stops the
+  // loop walking in circles, and the 8-round cap bounds the search.
+  // The signature is the problem set with its parenthesised
+  // measurements stripped - the score already carries the
+  // measurements, so two states that differ only in a distance are
+  // the same cycle, not two different states.
+  function sig(problems) {
+    return problems.slice().sort().join("|").replace(/\([^)]*\)/g, "");
+  }
+  var seenSigs = {};
+  seenSigs[sig(curProblems)] = true;
+  var sideways = 0;
+  for (var round = 0; round < 8 && curProblems.length > 0; round++) {
+    var cands = repairCandidates(cur, curProblems[0]);
+    var best = null, bestScore = curScore, bestProblems = null, bestSig = null;
+    var side = null, sideProblems = null, sideSig = null;
+    for (var i = 0; i < cands.length; i++) {
+      var trial = cloneLayout(cur);
+      cands[i](trial.platforms, trial.stars);
+      var tp = validateLayout(trial.platforms, trial.stars, level);
+      var ts = sig(tp);
+      var tscore = problemScore(tp);
+      if (tscore < bestScore) { best = trial; bestScore = tscore; bestProblems = tp; bestSig = ts; }
+      else if (tscore === curScore && sideways < 3 && !seenSigs[ts] && !side) {
+        side = trial; sideProblems = tp; sideSig = ts;
+      }
+    }
+    if (best) {
+      cur = best; curProblems = bestProblems; curScore = bestScore; seenSigs[bestSig] = true;
+    } else if (side) {
+      cur = side; curProblems = sideProblems; seenSigs[sideSig] = true; sideways++;
+    } else {
+      return null;
+    }
+  }
+  return curProblems.length === 0 ? cur : null;
+}
+
 function generateLayout(level, seed) {
   var patternIdx = ((seed % PATTERNS.length) + PATTERNS.length) % PATTERNS.length;
   for (var attempt = 0; attempt < 40; attempt++) {
@@ -744,19 +1029,50 @@ function generateLayout(level, seed) {
       repaired.pattern = built.pattern; repaired.seed = built.seed;
       if (validateLayout(repaired.platforms, repaired.stars, level).length === 0) return repaired;
     }
+    // The fuller repair loop (Day 4): fix the first problem the
+    // validator names instead of re-drawing the same shape. It runs
+    // on the first 20 attempts only, so a round is always dealt
+    // quickly - a layout the loop cannot fix is left to the next
+    // attempt's fresh jitter, and the fallback is still the
+    // backstop. Deterministic per (level, seed), so Race the Clock
+    // can re-deal the same layout from the same seed.
+    if (attempt < 20) {
+      var fixed = repairLayout((repaired || built).platforms, (repaired || built).stars, level);
+      if (fixed) { fixed.pattern = built.pattern; fixed.seed = built.seed; return fixed; }
+    }
   }
   var fb = FALLBACKS[level];
   return { platforms: fb.platforms, stars: fb.stars, pattern: "fallback", seed: seed, level: level };
 }
 
-// --- Unlock: the only thing Star Hop saves (Day 3) ---
-// Highest level unlocked, 1-3, in localStorage only. Best time per
-// level is Day 4 - nothing else is saved.
+// --- Unlock and best time: the only things Star Hop saves (Day 3 + Day 4) ---
+// Highest level unlocked, 1-3, and best time per level in seconds
+// (clean rounds only), both in localStorage only. Nothing else is saved.
 var UNLOCK_KEY = "starhop.unlocked.v1";
+var BEST_KEY = "starhop.best.v1";
 function storeGet(k) { try { if (typeof localStorage === "undefined") return null; return localStorage.getItem(k); } catch (e) { return null; } }
 function storeSet(k, v) { try { if (typeof localStorage === "undefined") return; localStorage.setItem(k, v); } catch (e) {} }
 function loadUnlocked() { var v = parseInt(storeGet(UNLOCK_KEY), 10); return (v >= 1 && v <= 3) ? v : 1; }
 var unlocked = loadUnlocked();
+// Best time is a friendly stat, never a score: a clean round writes
+// it only when it beats the saved time for that level (or there is
+// no saved time yet). A round with a bounced star or a fall never
+// touches it. Returns true when the saved time improved.
+function loadBest() {
+  var raw = storeGet(BEST_KEY);
+  if (!raw) return {};
+  try { var v = JSON.parse(raw); if (v && typeof v === "object") return v; } catch (e) {}
+  return {};
+}
+function saveBest(level, secs) {
+  var b = loadBest();
+  if (b[level] === undefined || secs < b[level]) {
+    b[level] = secs;
+    storeSet(BEST_KEY, JSON.stringify(b));
+    return true;
+  }
+  return false;
+}
 function nextSeed() { return ((Date.now() % 100000) * 7919 + Math.floor(Math.random() * 100000)) | 0; }
 
 var S = null; // game state, built by startRound()
@@ -767,15 +1083,26 @@ var keys = { left: false, right: false };
 var jumpQueued = false;
 var particles = [];
 var popT = 0; // seconds since the last collect, drives the pop scale
+// The together-mode for this session: "solo", "turns" or "race".
+// Picked on the home screen, never saved - the persist list in #59
+// is the unlock and the best times only.
+var playMode = "solo";
 
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
 
-function newState(level, layout) {
+function newState(level, layout, opts) {
+  opts = opts || {};
+  var mode = opts.mode || playMode;
   return {
     screen: "play",
     level: level,
     layoutSeed: layout.seed,
     pattern: layout.pattern,
+    mode: mode,
+    turn: 1, // Take Turns: whose hop it is, 1 or 2
+    raceLeg: opts.raceLeg || (mode === "race" ? 1 : 0), // Race the Clock: 0 not a race, 1 or 2
+    raceP1secs: opts.raceP1secs || null, // Race leg 2: Player 1's time
+    raceSeed: opts.raceSeed || layout.seed,
     nextStar: 1,
     collected: [false, false, false, false, false, false],
     player: { x: 8, y: 330 - PLAYER_H, vx: 0, vy: 0, grounded: true, lastPlatform: 0, coyote: 0 },
@@ -783,6 +1110,7 @@ function newState(level, layout) {
     endMs: null,
     finished: false,
     clean: null, // decided at the finish: no wrong taps and no falls
+    newBest: false, // a clean round beat the saved best time
     unlockedNext: false,
     falls: 0,
     wrongTaps: 0,
@@ -795,19 +1123,30 @@ function newState(level, layout) {
 }
 
 function homeHtml() {
+  var best = loadBest();
   var h = '<h1>⭐ Star Hop</h1>';
   h += '<p class="tagline">Hop the platforms, collect the stars in order.</p>';
   h += '<p class="subline">Six numbered stars, one little hop at a time. Follow the glow, collect them in order, and see your time at the end.</p>';
   var top = LEVELS[unlocked - 1];
   h += '<p><button class="btn green" onclick="StarHop.play(' + top.n + ')">▶ Play - ' + esc(top.name) + '</button> ';
   h += '<button class="btn plain" onclick="StarHop.how()">How to play</button></p>';
+  h += '<h2>Play together</h2>';
+  h += '<div class="card"><p>One player, or two?</p>';
+  h += '<p><button class="btn ' + (playMode === "solo" ? "green" : "plain") + '" onclick="StarHop.setMode(\'solo\')">Just me</button> ';
+  h += '<button class="btn ' + (playMode === "turns" ? "green" : "plain") + '" onclick="StarHop.setMode(\'turns\')">Take Turns</button> ';
+  h += '<button class="btn ' + (playMode === "race" ? "green" : "plain") + '" onclick="StarHop.setMode(\'race\')">Race the Clock</button></p>';
+  if (playMode === "turns") h += '<p>Take Turns: you swap the hopper every star - the other player calls the next star, and it glows.</p>';
+  if (playMode === "race") h += '<p>Race the Clock: each player hops the same layout on their own, and the two times sit side by side at the end - just for fun, nothing more.</p>';
+  h += '</div>';
   h += '<h2>Levels</h2>';
   for (var i = 0; i < LEVELS.length; i++) {
     var L = LEVELS[i];
     if (L.n > unlocked) {
       h += '<div class="levelcard locked"><h3>🔒 Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p><p>' + esc(L.unlock) + '</p></div>';
     } else {
-      h += '<div class="levelcard"><h3>Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p><p><button class="btn teal small" onclick="StarHop.play(' + L.n + ')">Play</button></p></div>';
+      h += '<div class="levelcard"><h3>Level ' + L.n + ' - ' + esc(L.name) + '</h3><p>' + esc(L.blurb) + '</p>';
+      if (best[L.n] !== undefined) h += '<p>Best time: ' + best[L.n] + ' seconds</p>';
+      h += '<p><button class="btn teal small" onclick="StarHop.play(' + L.n + ')">Play</button></p></div>';
     }
   }
   h += '<p class="quiet">A platform game that practises collecting things in order while you hop - in the layouts the game itself makes. It does not claim to train memory in general, improve school results, reading, or attention.</p>';
@@ -819,7 +1158,7 @@ function howHtml() {
   h += '<div class="howpanel"><h3>1 - Hop</h3><p>Steer with the left and right arrows on screen, or the arrow keys. Jump with the big JUMP button, or the space bar.</p></div>';
   h += '<div class="howpanel"><h3>2 - Follow the glow</h3><p>The next star to collect glows and pulses. Collect the stars in order, 1 to 6. Touch a later star first and it bounces back with "Not yet - star 3 first!" - it stays where it is, and you just hop to the right one.</p></div>';
   h += '<div class="howpanel"><h3>3 - Missed a jump?</h3><p>No worries - you hop back to the last platform you stood on. Nothing is lost, and you just hop again.</p></div>';
-  h += '<p>One round is one layout, about 1 to 3 minutes. Every game deals a fresh layout, so no two games play the same. Finish a clean round - all 6 stars in order, no bounced stars, no falls - to open the next level. Level 3 has one platform that slides - hop on when it is close. There is no clock during play - your time shows at the end, just for fun.</p>';
+  h += '<p>One round is one layout, about 1 to 3 minutes. Every game deals a fresh layout, so no two games play the same. Finish a clean round - all 6 stars in order, no bounced stars, no falls - to open the next level. Level 3 has one platform that slides - hop on when it is close. There is no clock during play - your time shows at the end, just for fun. Playing together? Take Turns swaps the hopper every star, and the other player calls the next star. Race the Clock gives each player the same layout on their own, and shows both times at the end.</p>';
   h += '<p><button class="btn green" onclick="StarHop.play(' + unlocked + ')">▶ Play - ' + esc(LEVELS[unlocked - 1].name) + '</button> ';
   h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
   return h;
@@ -829,6 +1168,7 @@ function playHtml() {
   var h = '<h1>⭐ Star Hop</h1>';
   h += '<p class="centre"><span class="sticker teal">Level ' + S.level + ' - ' + esc(LEVELS[S.level - 1].name) + '</span></p>';
   h += '<p class="counter" id="counter">Stars: 0 of 6</p>';
+  h += '<p class="centre" id="turnline">' + esc(turnLineText()) + '</p>';
   h += '<div class="gamewrap"><canvas id="game" width="640" height="360"></canvas></div>';
   h += '<div class="controls">';
   h += '<button class="ctl" id="btn-left" aria-label="Move left">◀</button>';
@@ -842,9 +1182,14 @@ function playHtml() {
 
 function resultsHtml() {
   var secs = Math.round((S.endMs - S.startMs) / 1000);
+  var best = loadBest();
   var h = '<h1>⭐ Star Hop</h1>';
   h += '<div class="card centre"><p class="bignum">🎉 All 6 stars!</p>';
-  h += '<p>You hopped the platforms and collected every star in order.</p>';
+  if (S.mode === "turns") {
+    h += '<p>You hopped it together - nice teamwork.</p>';
+  } else {
+    h += '<p>You hopped the platforms and collected every star in order.</p>';
+  }
   if (S.unlockedNext) {
     var NL = LEVELS[S.level];
     h += '<p><strong>Level ' + NL.n + ' - ' + esc(NL.name) + ' is open!</strong> A clean round opened it.</p>';
@@ -854,10 +1199,33 @@ function resultsHtml() {
     var NX = LEVELS[S.level];
     h += '<p>Level ' + NX.n + ' - ' + esc(NX.name) + ' opens with a clean round: all 6 stars in order, no bounced stars, no falls.</p>';
   }
-  h += '<p>Time: ' + secs + ' seconds</p>';
+  // Race the Clock: leg 1 shows Player 1's time and hands the same
+  // layout to Player 2; leg 2 shows both times side by side - just
+  // for fun, no winner, no loser, and the slower player can always
+  // tap Hop again.
+  if (S.mode === "race" && S.raceLeg === 1) {
+    h += '<p><strong>Player 1: ' + secs + ' seconds</strong></p>';
+  } else if (S.mode === "race" && S.raceLeg === 2) {
+    h += '<p><strong>Player 1: ' + S.raceP1secs + ' seconds - Player 2: ' + secs + ' seconds</strong></p>';
+    h += '<p>Same layout, two hops - just for fun.</p>';
+  } else {
+    h += '<p>Time: ' + secs + ' seconds</p>';
+  }
+  // Best time is a friendly stat: it only moves on a clean round,
+  // and the "New best time!" line only appears when it did.
+  if (S.newBest) {
+    h += '<p><strong>New best time!</strong></p>';
+  } else if (best[S.level] !== undefined) {
+    h += '<p>Best time: ' + best[S.level] + ' seconds</p>';
+  }
   h += '<p class="quiet">Time is just for fun - it is never a score.</p></div>';
-  h += '<p><button class="btn green" onclick="StarHop.play(' + S.level + ')">↻ Hop again</button> ';
-  h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
+  if (S.mode === "race" && S.raceLeg === 1) {
+    h += '<p><button class="btn green" onclick="StarHop.raceLeg2()">▶ Player 2\'s turn - same layout</button> ';
+    h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
+  } else {
+    h += '<p><button class="btn green" onclick="StarHop.play(' + S.level + ')">↻ Hop again</button> ';
+    h += '<button class="btn plain" onclick="StarHop.home()">Home</button></p>';
+  }
   return h;
 }
 
@@ -993,17 +1361,27 @@ function step(dt) {
         S.nextStar++;
         popT = 0;
         burst(sp.x, sp.y);
+        // Take Turns: the hopper swaps every star - the other player
+        // calls the next star, and it glows.
+        if (S.mode === "turns") S.turn = 3 - S.turn;
         updateCounter();
         if (S.nextStar > 6) {
           S.finished = true;
           S.endMs = Date.now();
           // A clean round - all 6 in order, no wrong taps, no falls -
-          // opens the next level, and the unlock is saved.
+          // opens the next level, and the unlock is saved. It also
+          // writes the best time for the level, but only when the
+          // round beats the saved time - a round with a bounced
+          // star or a fall never touches the best time.
           S.clean = (S.wrongTaps === 0 && S.falls === 0);
-          if (S.clean && S.level === unlocked && unlocked < 3) {
-            unlocked = unlocked + 1;
-            storeSet(UNLOCK_KEY, String(unlocked));
-            S.unlockedNext = true;
+          if (S.clean) {
+            var secsF = Math.round((S.endMs - S.startMs) / 1000);
+            if (saveBest(S.level, secsF)) S.newBest = true;
+            if (S.level === unlocked && unlocked < 3) {
+              unlocked = unlocked + 1;
+              storeSet(UNLOCK_KEY, String(unlocked));
+              S.unlockedNext = true;
+            }
           }
           setTimeout(function () { screen = "results"; render(); }, 600);
         }
@@ -1038,9 +1416,20 @@ function burst(x, y) {
   }
 }
 
+// The turn line under the counter: whose hop it is, and who calls
+// the next star. Solo rounds show nothing here.
+function turnLineText() {
+  if (!S) return "";
+  if (S.mode === "turns") return "Player " + S.turn + "'s hop - Player " + (3 - S.turn) + " calls the next star";
+  if (S.mode === "race") return "Player " + S.raceLeg + "'s turn - same layout for both";
+  return "";
+}
+
 function updateCounter() {
   var el = document.getElementById("counter");
   if (el) el.textContent = "Stars: " + (S.nextStar - 1) + " of 6";
+  var tl = document.getElementById("turnline");
+  if (tl) tl.textContent = turnLineText();
 }
 
 function draw() {
@@ -1176,19 +1565,41 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function play(level, seed, layoutOverride) {
+function play(level, seed, layoutOverride, opts) {
   if (typeof level !== "number" || level < 1 || level > unlocked) return; // locked levels refuse
   var s = (typeof seed === "number") ? seed : nextSeed();
   // Every game deals a fresh layout. The override is for the test
   // hook only (the #60 repro deals the known-good fallback).
+  // Race the Clock leg 2 re-deals from the same seed, so both
+  // players hop the same layout - generateLayout is deterministic
+  // per (level, seed), repair included. The deal seed is the seed
+  // passed in here, NOT the layout's own seed: a repaired layout
+  // carries its attempt seed (seed + attempt * 7919), and re-dealing
+  // from that would pick a different pattern.
   LAYOUT = cloneLayout(layoutOverride || generateLayout(level, s));
-  S = newState(level, LAYOUT);
+  opts = opts || {};
+  if (!opts.raceSeed) opts.raceSeed = s;
+  S = newState(level, LAYOUT, opts);
   particles = [];
   popT = 99;
   keys = { left: false, right: false };
   jumpQueued = false;
   screen = "play";
   render();
+}
+// Race the Clock, leg 2: Player 2 hops the same layout Player 1
+// just hopped, from the same seed. Called from the leg-1 results
+// screen; S is still the leg-1 round at that point, so its level,
+// seed and time are all read from it.
+function raceLeg2() {
+  if (!S || S.mode !== "race" || S.raceLeg !== 1) return;
+  var p1secs = Math.round((S.endMs - S.startMs) / 1000);
+  play(S.level, S.raceSeed, null, { mode: "race", raceLeg: 2, raceP1secs: p1secs, raceSeed: S.raceSeed });
+}
+function setMode(m) {
+  if (m !== "solo" && m !== "turns" && m !== "race") return;
+  playMode = m;
+  if (screen === "home") render();
 }
 function home() { stopLoop(); screen = "home"; render(); }
 function how() { stopLoop(); screen = "how"; render(); }
@@ -1215,8 +1626,9 @@ window.addEventListener("keyup", function (e) {
 // move with it, so a harness must re-read them each step. start()
 // takes an optional seed (play(level, seed)) for a deterministic
 // layout; startFallback(level) deals the level's known-good layout.
-// generateLayout / validateLayout / legJumpable are exposed so the
-// harness can sweep the generator without playing.
+// generateLayout / validateLayout / legJumpable / repairLayout are
+// exposed so the harness can sweep the generator and the repair loop
+// without playing.
 window.__starhop = {
   getState: function () {
     if (!S) return { screen: screen, level: null, unlocked: unlocked };
@@ -1229,7 +1641,9 @@ window.__starhop = {
       noticeT: Math.round(S.noticeT * 100) / 100, bounceStar: S.bounceStar,
       elapsedMs: (S.endMs || Date.now()) - S.startMs,
       layoutSeed: S.layoutSeed, pattern: S.pattern,
-      unlocked: unlocked, clean: S.clean, unlockedNext: S.unlockedNext
+      unlocked: unlocked, clean: S.clean, unlockedNext: S.unlockedNext,
+      mode: S.mode, turn: S.turn, raceLeg: S.raceLeg, raceP1secs: S.raceP1secs,
+      newBest: S.newBest, bestTimes: loadBest(), playMode: playMode
     };
   },
   step: step,
@@ -1252,6 +1666,9 @@ window.__starhop = {
   generateLayout: generateLayout,
   validateLayout: validateLayout,
   legJumpable: legJumpable,
+  repairLayout: repairLayout,
+  repairWalkingLines: repairWalkingLines,
+  bestTimes: function () { return loadBest(); },
   // Simulate one jump from a platform in the CURRENT layout: which
   // platform the player lands on, and which later stars the arc
   // clips. The harness uses it to pick a takeoff that lands on the
@@ -1294,9 +1711,9 @@ window.__starhop = {
   physics: { gravity: GRAVITY, jumpV: JUMP_V, moveSpeed: MOVE_SPEED, playerW: PLAYER_W, playerH: PLAYER_H, starR: STAR_R, W: W, H: H }
 };
 
-var StarHop = { play: play, home: home, how: how };
+var StarHop = { play: play, home: home, how: how, setMode: setMode, raceLeg2: raceLeg2 };
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, LEVEL_PARAMS: LEVEL_PARAMS, PATTERNS: PATTERNS, FALLBACKS: FALLBACKS, generateLayout: generateLayout, buildLayout: buildLayout, validateLayout: validateLayout, legJumpable: legJumpable, respawnPointFor: respawnPointFor, simulateLanding: simulateLanding, simulateJump: simulateJump, simulateDrop: simulateDrop, takeoffCandidates: takeoffCandidates, jumpWinsBothEnds: window.__starhop.jumpWinsBothEnds };
+  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, LEVEL_PARAMS: LEVEL_PARAMS, PATTERNS: PATTERNS, FALLBACKS: FALLBACKS, generateLayout: generateLayout, buildLayout: buildLayout, validateLayout: validateLayout, legJumpable: legJumpable, repairLayout: repairLayout, repairWalkingLines: repairWalkingLines, respawnPointFor: respawnPointFor, simulateLanding: simulateLanding, simulateJump: simulateJump, simulateDrop: simulateDrop, takeoffCandidates: takeoffCandidates, jumpWinsBothEnds: window.__starhop.jumpWinsBothEnds };
 }
 render();
 </script>
