@@ -49,6 +49,30 @@
     .ctl:hover { filter: brightness(1.05); }
   }
   .keysline { text-align: center; font-size: 15px; color: #5A554C; margin: 2px 0 0; }
+  /* Day 6 - gamepad mode: a touch device held in landscape turns
+     the play screen into a handheld. The title hides, the level /
+     counter / turn line compress into one slim top bar, and the
+     canvas sits between a left steer cluster and a big round JUMP
+     on the right. The .controls row dissolves (display: contents)
+     so its three buttons become flex items of .pad-stage in
+     DOM order - left, jump, right - and order() puts them where a
+     gamepad puts them. The canvas is capped by viewport height so
+     the whole stage fits without scrolling. */
+  #app.padmode { max-width: 980px; padding: 8px 14px 14px; }
+  #app.padmode h1 { display: none; }
+  #app.padmode .pad-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 2px 0 6px; }
+  #app.padmode .pad-top p { margin: 0; }
+  #app.padmode .pad-stage { display: flex; align-items: center; gap: 12px; }
+  #app.padmode .gamewrap { flex: 1 1 auto; min-width: 0; margin: 0; max-width: calc((100vh - 96px) * 16 / 9); order: 2; }
+  #app.padmode .controls { display: contents; }
+  #app.padmode #btn-left { order: 0; }
+  #app.padmode #btn-right { order: 1; }
+  #app.padmode #btn-jump { order: 3; }
+  #app.padmode .ctl { min-width: 72px; min-height: 72px; font-size: 30px; }
+  #app.padmode .ctl.jump { width: 104px; height: 104px; min-width: 104px; min-height: 104px; padding: 0; font-size: 26px; border-radius: 50%; }
+  #app.padmode .quitrow { display: none; }
+  .quitlink.top { display: none; }
+  #app.padmode .quitlink.top { display: inline-block; }
 </style>
 </head>
 <body>
@@ -90,8 +114,19 @@
 // fall clips, checked sequentially the way step() collects - a drop
 // that passes the next star and then a following star still collects
 // both in order (L1 seed 106) - and the validator rejects a drop
-// that clips a later star, so the repair loop can repair it. The
-// tester-loop pass and deploy follow.
+// that clips a later star, so the repair loop can repair it.
+// Day 6 adds the gamepad-controls rethink from the Week 2 family
+// verdict ("Modern controls on phones are much better, like game
+// pads, you put the phone on landscape"): on a touch device held in
+// landscape the play screen becomes a handheld - a slim top bar, the
+// canvas between a left steer cluster and a big round JUMP on the
+// right. Rotating mid-round switches the layout live without
+// touching the round. The hint under the controls now matches the
+// input in front of the player (keyboard line, tap line with the
+// sideways tip, gamepad line) - the phone no longer says "Keyboard".
+// Keyboard play is unchanged, and the buttons keep the same IDs and
+// pointer wiring in both layouts. Physics, generator, validator,
+// modes and saves are untouched.
 // Do NOT add a countdown, streak, lives, coins or shop at any step.
 // The stopwatch counts up from the round start and is shown only on
 // the results screen - it is never a score, and slowness is never
@@ -1202,7 +1237,7 @@ function homeHtml() {
 
 function howHtml() {
   var h = '<h1>⭐ Star Hop</h1><h2>How to play</h2>';
-  h += '<div class="howpanel"><h3>1 - Hop</h3><p>Steer with the left and right arrows on screen, or the arrow keys. Jump with the big JUMP button, or the space bar.</p></div>';
+  h += '<div class="howpanel"><h3>1 - Hop</h3><p>Steer with the left and right arrows on screen, or the arrow keys. Jump with the big JUMP button, or the space bar. On a phone, turn it sideways and the controls become a gamepad - left thumb steers, right thumb jumps.</p></div>';
   h += '<div class="howpanel"><h3>2 - Follow the glow</h3><p>The next star to collect glows and pulses. Collect the stars in order, 1 to 6. Touch a later star first and it bounces back with "Not yet - star 3 first!" - it stays where it is, and you just hop to the right one.</p></div>';
   h += '<div class="howpanel"><h3>3 - Missed a jump?</h3><p>No worries - you hop back to the last platform you stood on. Nothing is lost, and you just hop again.</p></div>';
   h += '<p>One round is one layout, about 1 to 3 minutes. Every game deals a fresh layout, so no two games play the same. Finish a clean round - all 6 stars in order, no bounced stars, no falls - to open the next level. Level 3 has one platform that slides - hop on when it is close. There is no clock during play - your time shows at the end, just for fun. Playing together? Take Turns swaps the hopper every star, and the other player calls the next star. Race the Clock gives each player the same layout on their own, and shows both times at the end.</p>';
@@ -1213,17 +1248,25 @@ function howHtml() {
 
 function playHtml() {
   var h = '<h1>⭐ Star Hop</h1>';
+  // Day 6: the top bar and the stage are wrappers so the gamepad
+  // layout can rearrange them without touching the round. Stacked
+  // (default) they lay out exactly as before.
+  h += '<div class="pad-top">';
   h += '<p class="centre"><span class="sticker teal">Level ' + S.level + ' - ' + esc(LEVELS[S.level - 1].name) + '</span></p>';
   h += '<p class="counter" id="counter">Stars: 0 of 6</p>';
   h += '<p class="centre" id="turnline">' + esc(turnLineText()) + '</p>';
+  h += '<button class="quitlink top" onclick="StarHop.home()">Quit</button>';
+  h += '</div>';
+  h += '<div class="pad-stage">';
   h += '<div class="gamewrap"><canvas id="game" width="640" height="360"></canvas></div>';
   h += '<div class="controls">';
   h += '<button class="ctl" id="btn-left" aria-label="Move left">◀</button>';
   h += '<button class="ctl jump" id="btn-jump">JUMP</button>';
   h += '<button class="ctl" id="btn-right" aria-label="Move right">▶</button>';
   h += '</div>';
-  h += '<p class="keysline">Keyboard: arrow keys to steer, space to jump.</p>';
-  h += '<p class="centre"><button class="quitlink" onclick="StarHop.home()">Quit to home</button></p>';
+  h += '</div>';
+  h += '<p class="keysline" id="keysline">' + esc(keyslineText()) + '</p>';
+  h += '<p class="centre quitrow"><button class="quitlink" onclick="StarHop.home()">Quit to home</button></p>';
   return h;
 }
 
@@ -1276,6 +1319,36 @@ function resultsHtml() {
   return h;
 }
 
+// Day 6 - gamepad mode. A touch device held in landscape plays
+// with gamepad controls: left thumb steers, right thumb jumps. The
+// mode is a layout class on #app only - toggling it never re-renders
+// and never touches the round, so rotating mid-round just moves the
+// buttons. The hint under the controls matches the input in front
+// of the player.
+function isTouchDevice() {
+  if (typeof window !== "undefined" && ("ontouchstart" in window)) return true;
+  if (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) return true;
+  return false;
+}
+function padModeWanted() {
+  if (!isTouchDevice()) return false;
+  if (typeof window === "undefined") return false;
+  return window.innerWidth > window.innerHeight;
+}
+function keyslineText() {
+  if (!isTouchDevice()) return "Keyboard: arrow keys to steer, space to jump.";
+  if (padModeWanted()) return "Left thumb steers, right thumb jumps.";
+  return "Hold the arrows to steer, tap JUMP to hop. Turn your phone sideways for gamepad controls.";
+}
+function applyPadMode() {
+  var app = document.getElementById("app");
+  if (!app) return;
+  if (padModeWanted()) app.classList.add("padmode");
+  else app.classList.remove("padmode");
+  var kl = document.getElementById("keysline");
+  if (kl) kl.textContent = keyslineText();
+}
+
 function render() {
   var app = document.getElementById("app");
   if (screen === "home") app.innerHTML = homeHtml();
@@ -1284,6 +1357,7 @@ function render() {
     app.innerHTML = playHtml();
     wireControls();
     startLoop();
+    applyPadMode();
   } else if (screen === "results") app.innerHTML = resultsHtml();
 }
 
@@ -1663,6 +1737,11 @@ window.addEventListener("keyup", function (e) {
   if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
 });
 
+// Day 6: rotating the phone switches the controls live. The
+// listeners only flip the layout class - the round keeps playing.
+window.addEventListener("resize", applyPadMode);
+window.addEventListener("orientationchange", applyPadMode);
+
 // Test hook for the developer harness and the tester loop: state is
 // read for OBSERVATION only, to choose which key to press next. The
 // round is always played through the real step() physics. teleport()
@@ -1755,12 +1834,19 @@ window.__starhop = {
     return true;
   },
   takeoffCandidates: takeoffCandidates,
-  physics: { gravity: GRAVITY, jumpV: JUMP_V, moveSpeed: MOVE_SPEED, playerW: PLAYER_W, playerH: PLAYER_H, starR: STAR_R, W: W, H: H }
+  physics: { gravity: GRAVITY, jumpV: JUMP_V, moveSpeed: MOVE_SPEED, playerW: PLAYER_W, playerH: PLAYER_H, starR: STAR_R, W: W, H: H },
+  // Day 6: the gamepad layout, exposed so the harness can drive the
+  // mode the way a rotating phone would. padMode() reads the live
+  // window size; keysline() is the hint the player sees.
+  isTouch: isTouchDevice,
+  padMode: padModeWanted,
+  keysline: keyslineText,
+  applyPadMode: applyPadMode
 };
 
 var StarHop = { play: play, home: home, how: how, setMode: setMode, raceLeg2: raceLeg2 };
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, LEVEL_PARAMS: LEVEL_PARAMS, PATTERNS: PATTERNS, FALLBACKS: FALLBACKS, generateLayout: generateLayout, buildLayout: buildLayout, validateLayout: validateLayout, legJumpable: legJumpable, repairLayout: repairLayout, repairWalkingLines: repairWalkingLines, respawnPointFor: respawnPointFor, simulateLanding: simulateLanding, simulateJump: simulateJump, simulateDrop: simulateDrop, simulateDropFull: simulateDropFull, takeoffCandidates: takeoffCandidates, jumpWinsBothEnds: window.__starhop.jumpWinsBothEnds };
+  module.exports = { StarHop: StarHop, __starhop: window.__starhop, LEVELS: LEVELS, LEVEL_PARAMS: LEVEL_PARAMS, PATTERNS: PATTERNS, FALLBACKS: FALLBACKS, generateLayout: generateLayout, buildLayout: buildLayout, validateLayout: validateLayout, legJumpable: legJumpable, repairLayout: repairLayout, repairWalkingLines: repairWalkingLines, respawnPointFor: respawnPointFor, simulateLanding: simulateLanding, simulateJump: simulateJump, simulateDrop: simulateDrop, simulateDropFull: simulateDropFull, takeoffCandidates: takeoffCandidates, jumpWinsBothEnds: window.__starhop.jumpWinsBothEnds, isTouchDevice: isTouchDevice, padModeWanted: padModeWanted, keyslineText: keyslineText, applyPadMode: applyPadMode };
 }
 render();
 </script>
