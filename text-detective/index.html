@@ -65,7 +65,7 @@
     .pline{animation:none}
     .option.wrong{animation:none}
     .option.correct::after{animation:none}
-    .proof-hl{animation:none}
+    .proof-hl{animation:none; background-size:100% 100%}
     .stamp{animation:none}
   }
   button{
@@ -110,10 +110,19 @@
   .option:disabled{cursor:default}
   @keyframes nudge{0%{transform:translateX(0)} 25%{transform:translateX(3px)} 75%{transform:translateX(-3px)} 100%{transform:translateX(0)}}
   .proof-hl{
-    background-color:#F3DCA8; border-radius:2px; padding:0 2px;
-    animation:sweepIn .6s ease both;
+    border-radius:2px; padding:0 2px;
+    /* Amber highlight that sweeps in left to right. The sweep animates
+       background-size, NOT clip-path: a clip-path sweep leaves the
+       wrapped fragment of a proof unpainted in Chrome (the words stay
+       in layout but never draw), while a background-size sweep paints
+       every fragment. Verified by pixel scan, Dec 2026. */
+    background-color:transparent;
+    background-image:linear-gradient(#F3DCA8, #F3DCA8);
+    background-repeat:no-repeat;
+    background-size:0% 100%;
+    animation:sweepBg .6s ease both;
   }
-  @keyframes sweepIn{from{clip-path:inset(0 100% 0 0)} to{clip-path:inset(0 0 0 0)}}
+  @keyframes sweepBg{to{background-size:100% 100%}}
   .proof-note{
     font-size:16px; line-height:1.55; margin:12px 0 0; padding:10px 12px;
     background:var(--amber-soft); border-left:3px solid var(--amber);
@@ -127,6 +136,7 @@
   @media (hover:hover){
     .btn-primary:hover{opacity:.88}
     .btn-secondary:hover{background:var(--amber-soft)}
+    .level-btn:hover{background:var(--amber-soft)}
     .option:hover{border-color:var(--amber); background:var(--amber-soft)}
     .btn-quiet:hover{text-decoration:underline}
   }
@@ -178,6 +188,16 @@
   @keyframes stampIn{from{opacity:0; transform:rotate(-10deg) scale(1.5)} to{opacity:1; transform:rotate(-6deg) scale(1)}}
   .solved-count{font-size:21px; margin:0 0 8px}
   .talk{font-size:17px; margin:0; line-height:1.55}
+  .levels{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px}
+  .level-btn{
+    flex:0 0 auto; min-width:96px; min-height:48px;
+    background:transparent; color:var(--ink);
+    border:1.5px solid var(--opt-border);
+  }
+  .level-btn.current{
+    background:var(--amber-soft); border-color:var(--amber); color:var(--ink);
+  }
+  .file-meta{font-size:14px; color:var(--pencil); margin:2px 0 0; line-height:1.5}
 </style>
 </head>
 <body>
@@ -204,7 +224,9 @@
     <div class="card">
       <p class="q-label">Three short files</p>
       <ul class="topics" id="briefing-topics"></ul>
-      <p class="note" id="briefing-level">Level 1</p>
+      <p class="q-label">Pick a level</p>
+      <div class="levels" id="briefing-levels" role="group" aria-label="Level picker"></div>
+      <p class="note" id="briefing-progress"></p>
       <p class="note" id="briefing-cycle" hidden>You have read all the Level 1 files - back to the start of the drawer.</p>
     </div>
     <button class="btn-primary" id="start-case-btn" type="button">Start the case</button>
@@ -235,6 +257,7 @@
     <h2>Case solved</h2>
     <div class="stamp" id="solved-stamp">Solved</div>
     <p class="solved-count" id="solved-count">2 of 3 first try</p>
+    <p class="note" id="solved-unlock" hidden></p>
     <p class="sub">You read all three files. The desk is tidy again.</p>
     <p class="note" id="solved-zero" hidden>Tricky file, that one. The clues were all there - want to try the next case? Every case is a new file - nothing lost, nothing to win back.</p>
     <div class="card">
@@ -245,11 +268,12 @@
     <button class="btn-secondary" id="casedone-desk-btn" type="button">Back to the desk</button>
   </section>
 
-  <!-- ============ MY CASE FILES (minimal Day 1 - history screen lands Day 3) ============ -->
+  <!-- ============ MY CASE FILES (Day 3 - history + levels open) ============ -->
   <section class="screen" id="screen-files" aria-label="My case files">
     <p class="eyebrow">The filing cabinet</p>
     <h2>My case files</h2>
     <div class="card">
+      <p class="note" id="files-levels"></p>
       <ul class="file-list" id="files-list"></ul>
       <p class="empty" id="files-empty" hidden>No cases solved yet - open a case to start your file.</p>
     </div>
@@ -259,31 +283,76 @@
 </div>
 <script>
 "use strict";
-/* Text Detective - Day 2 build.
-   Screens: home, case briefing, question (passage + 4 options),
-   case solved (stamp, first-try count, talk prompt).
+/* Text Detective - Day 3 build.
+   Screens: home, case briefing (with level picker), question
+   (passage + 4 options), case solved (stamp, first-try count,
+   talk prompt, unlock note), my case files (history + levels open).
    Answer handling: correct tap gets a green tick + amber proof highlight
    and proof note; a wrong tap nudges gently and lets the player retry
    until correct. First-tap accuracy is the only score.
-   Day 3 adds: levels + unlock rule, level picker, case-files history,
-   localStorage persistence. */
+   Levels: a level opens after 3 cases at the frontier level with at
+   least 2 of 3 first-try correct. Difficulty rises only with
+   demonstrated ability; a level never drops. All state in section 10
+   persists in localStorage; storage failure falls back to session-only.
+   Day 4 adds: the visual identity pass. Day 5 adds: the remaining
+   40 passages. */
 const PASSAGES = [{"id":"td-001","level":1,"passage":"A wombat's poo is cube-shaped, and one wombat can make about 80 to 100 cubes in a single night, stacking the cubes in little piles to mark the edges of its territory. A baby wombat grows up in a pouch that faces backwards, so dirt does not fly in while its mother digs.","questions":[{"correct":0,"options":["Cube-shaped","Round","Long and thin","Star-shaped"],"proof":"poo is cube-shaped","question":"What shape is a wombat's poo?"},{"correct":2,"options":["About 10 to 20","About 500","About 80 to 100","Just one"],"proof":"about 80 to 100 cubes in a single night","question":"How many cubes can one wombat make in a single night?"},{"correct":1,"options":["Eat them","Stack them in little piles to mark their territory","Hide them in their burrows","Throw them at predators"],"proof":"stacking the cubes in little piles to mark the edges of its territory","question":"What do wombats do with the cubes?"}],"title":"The Wombat's Square Poo","topic":"animals"},{"id":"td-002","level":1,"passage":"The longest tennis match in history lasted 11 hours and 5 minutes over three days at Wimbledon in 2010, when John Isner finally beat Nicolas Mahut in the fifth set by 70 games to 68. The scoreboard stopped working during the match because it was not built to count that high.","questions":[{"correct":2,"options":["3 hours and 20 minutes","8 hours","11 hours and 5 minutes","Just under 2 hours"],"proof":"lasted 11 hours and 5 minutes","question":"How long did the longest tennis match last?"},{"correct":3,"options":["Nicolas Mahut","Roger Federer","Rafael Nadal","John Isner"],"proof":"John Isner finally beat Nicolas Mahut","question":"Who won the match?"},{"correct":0,"options":["70 games to 68","7 games to 5","6 games to 4","6 games to 0"],"proof":"by 70 games to 68","question":"What was the score in the fifth set?"}],"title":"The Match That Would Not End","topic":"sport"},{"id":"td-003","level":1,"passage":"Venus takes 243 Earth days to spin around once, but only 225 Earth days to travel all the way around the Sun, so one day on Venus lasts longer than one whole year on Venus. The planet spins backwards compared with most other planets, so the Sun rises in the west there.","questions":[{"correct":0,"options":["243 Earth days","225 Earth days","365 Earth days","30 Earth days"],"proof":"takes 243 Earth days to spin around once","question":"How long does Venus take to spin around once?"},{"correct":3,"options":["100 Earth days","700 Earth days","243 Earth days","225 Earth days"],"proof":"only 225 Earth days to travel all the way around the Sun","question":"How long does Venus take to travel around the Sun?"},{"correct":2,"options":["A year is longer than a day","Venus has no days at all","A day is longer than a year","Venus has two suns"],"proof":"one day on Venus lasts longer than one whole year on Venus","question":"What is surprising about time on Venus?"}],"title":"The Planet Where Days Outlast Years","topic":"space"},{"id":"td-004","level":1,"passage":"Bananas are berries, but strawberries are not berries at all in the scientific sense, because a berry must grow from one flower with one ovary. Strawberries carry their seeds on the outside, which is unusual for a fruit, and a single strawberry can have about 200 seeds.","questions":[{"correct":1,"options":["Strawberry","Banana","Apple","Cherry"],"proof":"Bananas are berries","question":"Which of these fruits is a real berry?"},{"correct":3,"options":["Banana","Grape","Kiwifruit","Strawberry"],"proof":"strawberries are not berries at all","question":"Which of these fruits is NOT a real berry?"},{"correct":0,"options":["One flower with one ovary","A seed planted in winter","Two flowers joined together","The roots of the plant"],"proof":"a berry must grow from one flower with one ovary","question":"What must a berry grow from, according to the passage?"}],"title":"The Berry That Is Not a Berry","topic":"food"},{"id":"td-005","level":1,"passage":"In July 1518, a woman in the city of Strasbourg began dancing in the street and could not stop, and within a week 34 more people had joined her. Within a month about 400 people were dancing, with some dancing until they collapsed, and historians still do not know what caused the dancing plague.","questions":[{"correct":1,"options":["1815","1518","1918","1618"],"proof":"In July 1518","question":"In what year did the dancing plague begin?"},{"correct":2,"options":["Paris","London","Strasbourg","Berlin"],"proof":"in the city of Strasbourg","question":"In which city did the dancing begin?"},{"correct":0,"options":["34","400","12","100"],"proof":"within a week 34 more people had joined her","question":"How many more people had joined the dancing within a week?"}],"title":"The Town That Could Not Stop Dancing","topic":"weird history"},{"id":"td-006","level":1,"passage":"Sea otters hold paws while they sleep so they do not drift away from each other, and a sea otter can use a rock to crack open shellfish. Sea otters have the thickest fur of any animal, with up to a million hairs in a single square inch.","questions":[{"correct":0,"options":["Paws","Each other's tails","Pieces of seaweed","Shells"],"proof":"hold paws while they sleep","question":"What do sea otters hold while they sleep?"},{"correct":2,"options":["To keep warm","To catch fish","So they do not drift away from each other","To play a game"],"proof":"so they do not drift away from each other","question":"Why do sea otters hold paws while they sleep?"},{"correct":3,"options":["Its teeth","A sharp shell","Its claws","A rock"],"proof":"can use a rock to crack open shellfish","question":"What does a sea otter use to crack open shellfish?"}],"title":"The Otter That Holds Hands","topic":"animals"},{"id":"td-007","level":1,"passage":"The footprints left by Apollo astronauts on the Moon are still there today, more than 50 years after they were made. There is no wind or rain on the Moon to wash them away, so the footprints could last for millions of years.","questions":[{"correct":0,"options":["The footprints left by Apollo astronauts","A flag planted by a robot","A crashed satellite","A lunar base"],"proof":"footprints left by Apollo astronauts on the Moon are still there today","question":"What is still on the Moon today?"},{"correct":3,"options":["Alien visitors","The first robot rover","Moon explorers from China","Apollo astronauts"],"proof":"left by Apollo astronauts","question":"Who left the footprints on the Moon?"},{"correct":2,"options":["About 10 years ago","About 100 years ago","More than 50 years ago","About 5 years ago"],"proof":"more than 50 years after they were made","question":"How long ago were the footprints made?"}],"title":"Footprints That Never Fade","topic":"space"},{"id":"td-008","level":2,"passage":"In 2002, a football match in Madagascar ended with the score 149 to 0, the biggest win ever recorded. The losing team, SO l'Emyrne, scored 149 own goals on purpose to protest against the referee. Their rivals, AS Adema, won the match without scoring a single goal themselves.","questions":[{"correct":0,"options":["149 to 0","2 to 0","0 to 0","149 to 1"],"proof":"the score 149 to 0","question":"What was the final score of the match?"},{"correct":1,"options":["0","149","34","12"],"proof":"scored 149 own goals","question":"How many own goals did SO l'Emyrne score?"},{"correct":2,"options":["AS Adema","Madagascar United","SO l'Emyrne","The referee's team"],"proof":"SO l'Emyrne, scored 149 own goals on purpose","question":"Which team scored the own goals on purpose?"}],"title":"The Match That Ended 149 to 0","topic":"sport"},{"id":"td-009","level":2,"passage":"An octopus has three hearts and blue blood. Two of its hearts pump blood to its gills, while the third heart pumps blood to the rest of its body. When an octopus swims, the heart that serves its body stops beating, which is why octopuses prefer to crawl along the sea floor.","questions":[{"correct":1,"options":["Two","Three","Eight","One"],"proof":"has three hearts","question":"How many hearts does an octopus have?"},{"correct":2,"options":["Red","Green","Blue","Clear"],"proof":"blue blood","question":"What colour is an octopus's blood?"},{"correct":0,"options":["Its gills","The rest of its body","Its brain","Its arms"],"proof":"Two of its hearts pump blood to its gills","question":"What do two of the octopus's hearts pump blood to?"}],"title":"The Animal With Three Hearts","topic":"animals"},{"id":"td-010","level":2,"passage":"Archaeologists found jars of honey in Egyptian tombs that were more than 3,000 years old, and the honey was still good to eat. Honey lasts so long because it has almost no water in it, and germs need water to grow. The oldest jar ever tasted was found in the tomb of Tutankhamun, who ruled Egypt more than 3,300 years ago.","questions":[{"correct":3,"options":["More than 30,000 years old","About 300 years old","About 30 years old","More than 3,000 years old"],"proof":"more than 3,000 years old","question":"How old were the jars of honey found in the Egyptian tombs?"},{"correct":2,"options":["It is kept very cold","It is made from flowers","It has almost no water in it","It never sees sunlight"],"proof":"it has almost no water in it","question":"Why does honey last so long?"},{"correct":0,"options":["Water","Honey","Darkness","Cold"],"proof":"germs need water to grow","question":"What do germs need in order to grow?"}],"title":"Honey That Never Goes Off","topic":"food"},{"id":"td-011","level":2,"passage":"In 1932, the Australian army was sent to Western Australia to fight thousands of emus that were ruining farmers' wheat crops. Soldiers armed with machine guns chased the emus, but the birds could run at 50 kilometres per hour and scattered in small groups. After a month of trying, the army gave up and went home, so the emus won the Great Emu War.","questions":[{"correct":0,"options":["1932","1923","1942","1823"],"proof":"In 1932, the Australian army was sent","question":"In what year was the army sent to fight the emus?"},{"correct":1,"options":["The army's camps","Farmers' wheat crops","The soldiers' food stores","The railway lines"],"proof":"emus that were ruining farmers' wheat crops","question":"What were the emus ruining?"},{"correct":3,"options":["10 kilometres per hour","90 kilometres per hour","50 kilometres per day","50 kilometres per hour"],"proof":"run at 50 kilometres per hour","question":"How fast could the emus run?"}],"title":"The War the Army Lost to Birds","topic":"weird history"},{"id":"td-012","level":2,"passage":"Jupiter's Great Red Spot is a giant storm that has been raging for more than 300 years. The storm is wider than the whole Earth, and its winds can reach speeds of 430 kilometres per hour. The storm is slowly shrinking, and scientists think it might disappear one day.","questions":[{"correct":0,"options":["More than 300 years","About 30 years","About 3 years","More than 3,000 years"],"proof":"has been raging for more than 300 years","question":"How long has the Great Red Spot been raging?"},{"correct":1,"options":["The whole Moon","The whole Earth","The whole Sun","The whole of Jupiter"],"proof":"wider than the whole Earth","question":"What is the storm wider than?"},{"correct":2,"options":["43 kilometres per hour","300 kilometres per hour","430 kilometres per hour","4,300 kilometres per hour"],"proof":"winds can reach speeds of 430 kilometres per hour","question":"How fast can the storm's winds reach?"}],"title":"The Storm Bigger Than Earth","topic":"space"},{"id":"td-013","level":2,"passage":"Hundreds of years ago, the Aztecs used cacao beans as money, and you could buy a turkey for about 100 beans. A rabbit cost about 30 beans, and a load of firewood cost about 5 beans. The beans were also used to make a bitter chocolate drink that only rich people could afford.","questions":[{"correct":0,"options":["Cacao beans","Gold coins","Seashells","Coloured stones"],"proof":"used cacao beans as money","question":"What did the Aztecs use as money?"},{"correct":2,"options":["About 30 beans","About 5 beans","About 100 beans","About 1,000 beans"],"proof":"buy a turkey for about 100 beans","question":"How many beans could buy a turkey?"},{"correct":3,"options":["About 100 beans","About 5 beans","About 50 beans","About 30 beans"],"proof":"A rabbit cost about 30 beans","question":"How many beans did a rabbit cost?"}],"title":"Money You Could Eat","topic":"food"},{"id":"td-014","level":2,"passage":"In 1901, a 63-year-old schoolteacher named Annie Edson Taylor went over Niagara Falls in a wooden barrel, and she survived. She was the first person ever to survive the trip, and she did it to earn money for her retirement. Her barrel was made of oak and padded with a mattress, and her only injury was a small cut on her head.","questions":[{"correct":1,"options":["1801","1901","1910","1891"],"proof":"In 1901","question":"In what year did Annie Edson Taylor go over Niagara Falls?"},{"correct":0,"options":["Schoolteacher","Stunt performer","Sailor","Engineer"],"proof":"a 63-year-old schoolteacher named Annie Edson Taylor","question":"What job did Annie Edson Taylor have?"},{"correct":1,"options":["To win a bet with her friends","To earn money for her retirement","To test her new barrel","To become famous"],"proof":"to earn money for her retirement","question":"Why did she go over the falls?"}],"title":"The Teacher Who Rode a Barrel Over a Waterfall","topic":"weird history"},{"id":"td-015","level":3,"passage":"A blue whale's heart is about the size of a small car, and it weighs about 180 kilograms. Its tongue alone weighs as much as a whole elephant, about 2,700 kilograms. A blue whale's heart beats only 2 to 10 times a minute when it dives deep, and its call is louder than a jet engine.","questions":[{"correct":1,"options":["About the size of a bus","About the size of a small car","About the size of an elephant","About the size of a football"],"proof":"heart is about the size of a small car","question":"How big is a blue whale's heart?"},{"correct":0,"options":["About 2,700 kilograms","About 180 kilograms","About 20 kilograms","About 500 kilograms"],"proof":"tongue alone weighs as much as a whole elephant, about 2,700 kilograms","question":"How much does a blue whale's tongue weigh?"},{"correct":2,"options":["About 18 kilograms","About 1,800 kilograms","About 180 kilograms","About 2,700 kilograms"],"proof":"it weighs about 180 kilograms","question":"How much does a blue whale's heart weigh?"}],"title":"The Whale With a Car-Sized Heart","topic":"animals"},{"id":"td-016","level":3,"passage":"The longest cricket match ever played lasted 12 days, with 9 days of actual play, in South Africa in 1939. England needed just 42 more runs to win when the match had to stop, because the team had to catch their boat home. The match ended in a draw, and the players had scored a total of 1,981 runs.","questions":[{"correct":2,"options":["9 days","5 days","12 days","19 days"],"proof":"lasted 12 days","question":"How long did the longest cricket match last?"},{"correct":3,"options":["42 days","12 days","7 days","9 days"],"proof":"with 9 days of actual play","question":"How many days of actual play were there?"},{"correct":3,"options":["1,981 runs","12 runs","9 runs","42 runs"],"proof":"needed just 42 more runs to win","question":"How many more runs did England need to win?"}],"title":"The Cricket Match That Lasted 12 Days","topic":"sport"},{"id":"td-017","level":3,"passage":"A year on Neptune lasts 165 Earth years, because Neptune is so far from the Sun that it takes that long to travel around it once. A single day on Neptune lasts only about 16 hours, because the planet spins very quickly. Neptune was found in 1846 by studying maths, before anyone had seen it through a telescope.","questions":[{"correct":1,"options":["16 hours","165 Earth years","16 Earth years","1,000 Earth years"],"proof":"A year on Neptune lasts 165 Earth years","question":"How long is a year on Neptune?"},{"correct":0,"options":["About 16 hours","165 Earth years","About 24 hours","About 16 days"],"proof":"A single day on Neptune lasts only about 16 hours","question":"How long is a day on Neptune?"},{"correct":2,"options":["Because Neptune spins very slowly","Because Neptune never gets any sunlight","Because it is so far from the Sun","Because Neptune is the biggest planet"],"proof":"because Neptune is so far from the Sun","question":"Why is a year on Neptune so long?"}],"title":"The Planet With the Longest Year","topic":"space"},{"id":"td-018","level":3,"passage":"The largest pizza ever made covered 1,296 square metres and was baked in Los Angeles in 2023. The longest pizza ever made stretched 1,930 metres along a street in California in 2017. The largest pizza was topped with about 630,000 slices of pepperoni, and more than 100 pizza makers worked together to build the longest pizza.","questions":[{"correct":0,"options":["1,296 square metres","1,930 square metres","9,000 square metres","129 square metres"],"proof":"covered 1,296 square metres","question":"How big was the largest pizza ever made?"},{"correct":3,"options":["630 metres","193 metres","1,296 metres","1,930 metres"],"proof":"stretched 1,930 metres","question":"How long was the longest pizza ever made?"},{"correct":3,"options":["2017","2012","2002","2023"],"proof":"baked in Los Angeles in 2023","question":"In what year was the largest pizza baked?"}],"title":"The Biggest and Longest Pizzas Ever","topic":"food"},{"id":"td-019","level":3,"passage":"In 1919, a huge tank in Boston burst open and flooded the streets with 8.7 million litres of sticky molasses. The wave of molasses was about 8 metres high and raced along at 56 kilometres per hour. The flood killed 21 people and injured 150 more, and it took weeks to clean the sticky streets.","questions":[{"correct":0,"options":["8.7 million litres","21 million litres","150 million litres","870,000 litres"],"proof":"flooded the streets with 8.7 million litres of sticky molasses","question":"How much molasses flooded the streets of Boston?"},{"correct":3,"options":["21 metres","56 metres","2 metres","About 8 metres"],"proof":"was about 8 metres high","question":"How high was the wave of molasses?"},{"correct":2,"options":["8 kilometres per hour","21 kilometres per hour","56 kilometres per hour","150 kilometres per hour"],"proof":"raced along at 56 kilometres per hour","question":"How fast did the wave of molasses race along?"}],"title":"The Sticky Flood","topic":"weird history"},{"id":"td-020","level":3,"passage":"The fastest goal in World Cup history was scored after just 11 seconds, by Hakan Sukur of Turkey in 2002. The fastest goal in English Premier League history was scored after 7.69 seconds, by Shane Long of Southampton in 2019. Both records were set by strikers, and both goals came within seconds of the kick-off.","questions":[{"correct":0,"options":["After 11 seconds","After 7.69 seconds","After 30 seconds","After 2 minutes"],"proof":"scored after just 11 seconds","question":"How quickly was the fastest goal in World Cup history scored?"},{"correct":2,"options":["Shane Long","Pele","Hakan Sukur","David Beckham"],"proof":"by Hakan Sukur of Turkey in 2002","question":"Who scored the fastest goal in World Cup history?"},{"correct":3,"options":["After 30 seconds","After 1 minute","After 11 seconds","After 7.69 seconds"],"proof":"scored after 7.69 seconds","question":"How quickly was the fastest goal in Premier League history scored?"}],"title":"Goals in the Blink of an Eye","topic":"sport"}];
 const $ = (id) => document.getElementById(id);
 const screens = ["home", "briefing", "question", "casedone", "files"];
 
 const state = {
   screen: "home",
-  level: 1,
+  level: 1,             // level selected for the case being briefed
+  unlockedLevel: 1,     // highest level open (persisted td.unlockedLevel)
+  progress: 0,          // qualifying cases at the frontier level, 0-3 (persisted td.progressToNextLevel)
+  casesSolved: [],      // solved case records (persisted td.casesSolved)
   caseNo: 0,
   casePassages: [],
+  caseQuestions: [],    // one random question index (0-2) per passage in this case
   qIndex: 0,
   firstTry: 0,          // first-tap correct count this case (shown on the case-solved screen)
   firstTapDone: false,  // a tap has been made on the current question
   answered: false,      // the correct option has been tapped on this question
-  deck: [],             // shuffled passage ids for the current level
+  decks: {},            // level -> remaining shuffled passage ids for that level
+  deckSeen: {},         // level -> true once that level's deck has been filled
   cycled: false,
+  caseRecorded: false,  // this case already written to the history (once only)
+  unlockedJustNow: false, // this case just opened the next level
   muted: true,          // sound off by default; quiet sounds land Day 4
 };
+
+/* ---------- persistence (section 10: these four keys only) ---------- */
+const STORE = {
+  unlocked: "td.unlockedLevel",
+  solved: "td.casesSolved",
+  progress: "td.progressToNextLevel",
+  muted: "td.muted",
+};
+function loadPersisted() {
+  try {
+    const u = parseInt(localStorage.getItem(STORE.unlocked), 10);
+    if (u >= 1 && u <= 5) state.unlockedLevel = u;
+    const p = parseInt(localStorage.getItem(STORE.progress), 10);
+    if (p >= 0 && p <= 3) state.progress = p;
+    const s = JSON.parse(localStorage.getItem(STORE.solved) || "[]");
+    if (Array.isArray(s)) state.casesSolved = s.filter((c) => c && typeof c.caseNo === "number");
+    const m = localStorage.getItem(STORE.muted);
+    if (m !== null) state.muted = JSON.parse(m) === true;
+  } catch (e) { /* storage unavailable or corrupt: session only */ }
+}
+function savePersisted() {
+  try {
+    localStorage.setItem(STORE.unlocked, String(state.unlockedLevel));
+    localStorage.setItem(STORE.progress, String(state.progress));
+    localStorage.setItem(STORE.solved, JSON.stringify(state.casesSolved));
+    localStorage.setItem(STORE.muted, JSON.stringify(state.muted));
+  } catch (e) { /* storage unavailable or full: session only */ }
+}
+function formatDate(iso) {
+  const d = new Date(String(iso) + "T00:00:00");
+  if (isNaN(d)) return String(iso);
+  return d.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+}
 
 /* One optional chat prompt per topic, for the case-solved screen.
    Drawn from the case's topics, so the prompt always belongs to a case
@@ -369,22 +438,38 @@ function renderPassage(passage, proof, animate) {
 function levelPool(level) {
   return PASSAGES.filter((p) => p.level === level);
 }
-function drawCase() {
-  // Draw 3 unseen passages from the level pool; reshuffle when exhausted.
-  // The first fill is not a cycle: the drawer starts full, so the
+function drawCase(redraw) {
+  // Draw 3 unseen passages from the selected level's pool; reshuffle
+  // when exhausted. Each level keeps its own deck, so switching levels
+  // on the briefing screen never loses the other level's place. A
+  // re-draw (the player picked another level) keeps the same case
+  // number. The first fill of a level's deck is not a cycle: the
   // "back to the start of the drawer" note only shows on a real refill.
-  const needsRefill = state.deck.length < 3;
-  state.cycled = needsRefill && state.caseNo > 0;
-  if (needsRefill) state.deck = shuffle(levelPool(state.level).map((p) => p.id));
-  const ids = state.deck.splice(0, 3);
+  if (!redraw) state.caseNo += 1;
+  if (!state.decks[state.level]) state.decks[state.level] = [];
+  const needsRefill = state.decks[state.level].length < 3;
+  state.cycled = needsRefill && !!state.deckSeen[state.level];
+  if (needsRefill) {
+    state.decks[state.level] = shuffle(levelPool(state.level).map((p) => p.id));
+    state.deckSeen[state.level] = true;
+  }
+  const ids = state.decks[state.level].splice(0, 3);
   state.casePassages = ids.map((id) => PASSAGES.find((p) => p.id === id));
-  state.caseNo += 1;
+  // Each passage shows one of its three questions, picked at random for
+  // this case, so a passage in slot 1 does not always show its Q1.
+  state.caseQuestions = state.casePassages.map(() => Math.floor(Math.random() * 3));
   state.qIndex = 0;
   state.firstTry = 0;
+  state.caseRecorded = false;
+  state.unlockedJustNow = false;
+}
+function currentQuestion() {
+  return state.casePassages[state.qIndex].questions[state.caseQuestions[state.qIndex]];
 }
 
 /* ---------- home ---------- */
 $("open-case-btn").addEventListener("click", () => {
+  state.level = state.unlockedLevel; // a new case starts at the frontier level
   drawCase();
   renderBriefing();
   show("briefing");
@@ -395,7 +480,7 @@ $("my-files-btn").addEventListener("click", () => {
 });
 $("mute-btn").addEventListener("click", () => {
   state.muted = !state.muted;
-  try { localStorage.setItem("td.muted", JSON.stringify(state.muted)); } catch (e) { /* storage unavailable: session only */ }
+  savePersisted();
   renderMute();
 });
 function renderMute() {
@@ -411,8 +496,41 @@ function renderBriefing() {
   $("briefing-title").textContent = "Case " + state.caseNo + " - " + first.title;
   const topics = [...new Set(state.casePassages.map((p) => p.topic))];
   $("briefing-topics").innerHTML = topics.map((t) => "<li>" + escapeHtml(t) + "</li>").join("");
-  $("briefing-level").textContent = "Level " + state.level;
   $("briefing-cycle").hidden = !state.cycled;
+  $("briefing-cycle").textContent = "You've read all the Level " + state.level + " files - back to the start of the drawer.";
+  renderLevelPicker();
+  renderProgressNote();
+}
+function renderLevelPicker() {
+  // Only open levels are shown; the selected level is highlighted.
+  // Picking another level re-draws the case from that level's pool
+  // under the same case number.
+  const box = $("briefing-levels");
+  box.innerHTML = "";
+  for (let lv = 1; lv <= state.unlockedLevel; lv++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "level-btn" + (lv === state.level ? " current" : "");
+    b.textContent = "Level " + lv;
+    b.setAttribute("aria-pressed", String(lv === state.level));
+    b.addEventListener("click", () => {
+      if (state.level === lv) return;
+      state.level = lv;
+      drawCase(true);
+      renderBriefing();
+    });
+    box.appendChild(b);
+  }
+}
+function renderProgressNote() {
+  // Plain statement of the unlock rule, counted from the frontier level.
+  const note = $("briefing-progress");
+  if (state.unlockedLevel >= 5) {
+    note.textContent = "All five levels are open.";
+    return;
+  }
+  note.textContent = state.progress + " of 3 cases at Level " + state.unlockedLevel +
+    " with 2 of 3 first try to open Level " + (state.unlockedLevel + 1) + ".";
 }
 $("start-case-btn").addEventListener("click", () => {
   state.qIndex = 0;
@@ -424,7 +542,7 @@ $("briefing-back-btn").addEventListener("click", () => show("home"));
 /* ---------- question ---------- */
 function renderQuestion() {
   const passage = state.casePassages[state.qIndex];
-  const q = passage.questions[state.qIndex];
+  const q = currentQuestion();
   state.firstTapDone = false;
   state.answered = false;
   $("question-progress").textContent = "File " + (state.qIndex + 1) + " of 3";
@@ -463,7 +581,7 @@ function onOptionTap(btn) {
     state.answered = true;
     btn.classList.add("correct");
     const passage = state.casePassages[state.qIndex];
-    const q = passage.questions[state.qIndex];
+    const q = currentQuestion();
     renderPassage(passage, q.proof, false);
     const note = $("question-proof");
     note.innerHTML = "<b>Proof:</b> \u201c" + escapeHtml(q.proof) + "\u201d";
@@ -471,6 +589,9 @@ function onOptionTap(btn) {
     $("question-nudge").hidden = true;
     document.querySelectorAll("#question-options .option").forEach((b) => { b.disabled = true; });
     $("next-file-btn").hidden = false;
+    // On a phone the proof note + options can push Next file below the
+    // fold; bring it into view so the way on is never a hidden sliver.
+    $("next-file-btn").scrollIntoView({ block: "nearest" });
   } else {
     btn.classList.add("wrong");
     btn.disabled = true;
@@ -497,26 +618,67 @@ function renderCaseSolved() {
   const topic = topics[state.caseNo % topics.length];
   const list = TALK_PROMPTS[topic];
   $("solved-talk").textContent = list[state.caseNo % list.length];
+  // Record the case once, then apply the unlock rule: a case counts
+  // toward the next level only when it was played at the frontier level
+  // with at least 2 of 3 first-try correct. Three qualifying cases open
+  // the next level; a level never drops, whatever the next case scores.
+  if (!state.caseRecorded) {
+    state.caseRecorded = true;
+    state.casesSolved.push({
+      caseNo: state.caseNo,
+      title: state.casePassages[0].title,
+      level: state.level,
+      firstTry: state.firstTry,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    state.unlockedJustNow = false;
+    if (state.level === state.unlockedLevel && state.unlockedLevel < 5 && state.firstTry >= 2) {
+      state.progress += 1;
+      if (state.progress >= 3) {
+        state.unlockedLevel += 1;
+        state.progress = 0;
+        state.unlockedJustNow = true;
+      }
+    }
+    savePersisted();
+  }
+  const unlockNote = $("solved-unlock");
+  unlockNote.hidden = !state.unlockedJustNow;
+  if (state.unlockedJustNow) {
+    unlockNote.textContent = "Level " + state.unlockedLevel + " is open now - new files are in the drawer.";
+  }
 }
 $("next-case-btn").addEventListener("click", () => {
+  state.level = state.unlockedLevel; // a new case starts at the frontier level
   drawCase();
   renderBriefing();
   show("briefing");
 });
 $("casedone-desk-btn").addEventListener("click", () => show("home"));
 
-/* ---------- my case files (minimal Day 1) ---------- */
+/* ---------- my case files (Day 3 - history + levels open) ---------- */
 function renderFiles() {
-  let solved = [];
-  try { solved = JSON.parse(localStorage.getItem("td.casesSolved") || "[]"); } catch (e) { solved = []; }
+  // Newest first. Each entry is a plain record: case, title, level,
+  // first-try count, date solved. No totals, no leaderboard, no ranking.
   const list = $("files-list");
   list.innerHTML = "";
-  $("files-empty").hidden = solved.length > 0;
-  solved.forEach((c) => {
+  $("files-empty").hidden = state.casesSolved.length > 0;
+  state.casesSolved.slice().reverse().forEach((c) => {
     const li = document.createElement("li");
-    li.textContent = "Case " + c.caseNo + " - " + c.title + " (Level " + c.level + ")";
+    const title = document.createElement("div");
+    title.textContent = "Case " + c.caseNo + " - " + c.title;
+    const meta = document.createElement("div");
+    meta.className = "file-meta";
+    meta.textContent = "Level " + c.level + " - " + c.firstTry + " of 3 first try - " + formatDate(c.date);
+    li.appendChild(title);
+    li.appendChild(meta);
     list.appendChild(li);
   });
+  const levels = [];
+  for (let lv = 1; lv <= state.unlockedLevel; lv++) levels.push(lv);
+  $("files-levels").textContent = state.unlockedLevel >= 5
+    ? "All five levels are open."
+    : "Levels open: " + levels.join(", ") + ".";
 }
 $("files-desk-btn").addEventListener("click", () => show("home"));
 
@@ -525,15 +687,13 @@ function escapeHtml(s) {
 }
 
 /* ---------- boot ---------- */
-try {
-  const saved = localStorage.getItem("td.muted");
-  if (saved !== null) state.muted = JSON.parse(saved);
-} catch (e) { /* storage unavailable: session only */ }
+loadPersisted();
+state.level = state.unlockedLevel;
 renderMute();
 
 /* Debug handle for the developer/tester harness. */
 window.__td = {
-  version: "day2",
+  version: "day3",
   get screen() { return state.screen; },
   get caseNo() { return state.caseNo; },
   get qIndex() { return state.qIndex; },
@@ -541,6 +701,12 @@ window.__td = {
   get firstTapDone() { return state.firstTapDone; },
   get answered() { return state.answered; },
   get level() { return state.level; },
+  get questionIndex() { return state.caseQuestions[state.qIndex]; },
+  get caseLevels() { return state.casePassages.map((p) => p.level); },
+  get unlockedLevel() { return state.unlockedLevel; },
+  get progress() { return state.progress; },
+  get casesSolved() { return state.casesSolved.length; },
+  get cycled() { return state.cycled; },
   passages: PASSAGES.length,
   levels: [...new Set(PASSAGES.map((p) => p.level))].sort(),
   playCase: () => { drawCase(); renderBriefing(); show("briefing"); },
