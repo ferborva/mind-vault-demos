@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Text Detective - Find the clue. Crack the case.</title>
 <style>
-  /* Text Detective - Day 2. Visual identity: the case file.
+  /* Text Detective - Day 4. Visual identity: the case file.
      Paper cream, ink navy, amber lamp. NOT the Six Moves punk style:
-     no hot colours, no chunky borders, no hard shadows, no stickers. */
+     no hot colours, no chunky borders, no hard shadows, no stickers.
+     Type floor: no text smaller than 14px anywhere (section 9c). */
   :root{
     --paper:#F5EFE3;
     --card:#FFFDF7;
@@ -41,11 +42,11 @@
   .tagline{font-family:"Courier New",Courier,monospace; font-size:17px; color:var(--ink); margin:0 0 6px}
   .sub{font-size:17px; margin:0 0 26px}
   .foot{
-    font-size:13px; color:var(--pencil); margin:28px 0 0; line-height:1.5;
+    font-size:14px; color:var(--pencil); margin:28px 0 0; line-height:1.5;
   }
   .eyebrow{
     font-family:"Courier New",Courier,monospace;
-    font-size:12px; letter-spacing:.14em; text-transform:uppercase;
+    font-size:14px; letter-spacing:.14em; text-transform:uppercase;
     color:var(--pencil); margin:0 0 10px;
   }
   .card{
@@ -149,7 +150,7 @@
     box-shadow:0 1px 3px rgba(30,42,58,.06);
   }
   .case-ref{
-    font-family:"Courier New",Courier,monospace; font-size:12px;
+    font-family:"Courier New",Courier,monospace; font-size:14px;
     letter-spacing:.14em; text-transform:uppercase; color:var(--pencil);
     margin:0 0 12px;
   }
@@ -158,12 +159,12 @@
     font-size:19px; line-height:1.5; margin:0 0 4px;
   }
   .q-label{
-    font-family:"Courier New",Courier,monospace; font-size:12px;
+    font-family:"Courier New",Courier,monospace; font-size:14px;
     letter-spacing:.14em; text-transform:uppercase; color:var(--pencil);
     margin:0 0 8px;
   }
   .progress{
-    font-family:"Courier New",Courier,monospace; font-size:13px;
+    font-family:"Courier New",Courier,monospace; font-size:14px;
     letter-spacing:.1em; color:var(--pencil); margin:0 0 14px;
   }
   .topics{margin:0 0 18px; padding:0; list-style:none}
@@ -283,7 +284,7 @@
 </div>
 <script>
 "use strict";
-/* Text Detective - Day 3 build.
+/* Text Detective - Day 4 build.
    Screens: home, case briefing (with level picker), question
    (passage + 4 options), case solved (stamp, first-try count,
    talk prompt, unlock note), my case files (history + levels open).
@@ -294,8 +295,10 @@
    least 2 of 3 first-try correct. Difficulty rises only with
    demonstrated ability; a level never drops. All state in section 10
    persists in localStorage; storage failure falls back to session-only.
-   Day 4 adds: the visual identity pass. Day 5 adds: the remaining
-   40 passages. */
+   Day 4: the visual identity pass - quiet WebAudio desk sounds (off by
+   default, mute toggle on home), a 14px type floor everywhere, and case
+   numbers that continue across reloads so the filing cabinet never
+   shows the same number twice. Day 5 adds: the remaining 40 passages. */
 const PASSAGES = [{"id":"td-001","level":1,"passage":"A wombat's poo is cube-shaped, and one wombat can make about 80 to 100 cubes in a single night, stacking the cubes in little piles to mark the edges of its territory. A baby wombat grows up in a pouch that faces backwards, so dirt does not fly in while its mother digs.","questions":[{"correct":0,"options":["Cube-shaped","Round","Long and thin","Star-shaped"],"proof":"poo is cube-shaped","question":"What shape is a wombat's poo?"},{"correct":2,"options":["About 10 to 20","About 500","About 80 to 100","Just one"],"proof":"about 80 to 100 cubes in a single night","question":"How many cubes can one wombat make in a single night?"},{"correct":1,"options":["Eat them","Stack them in little piles to mark their territory","Hide them in their burrows","Throw them at predators"],"proof":"stacking the cubes in little piles to mark the edges of its territory","question":"What do wombats do with the cubes?"}],"title":"The Wombat's Square Poo","topic":"animals"},{"id":"td-002","level":1,"passage":"The longest tennis match in history lasted 11 hours and 5 minutes over three days at Wimbledon in 2010, when John Isner finally beat Nicolas Mahut in the fifth set by 70 games to 68. The scoreboard stopped working during the match because it was not built to count that high.","questions":[{"correct":2,"options":["3 hours and 20 minutes","8 hours","11 hours and 5 minutes","Just under 2 hours"],"proof":"lasted 11 hours and 5 minutes","question":"How long did the longest tennis match last?"},{"correct":3,"options":["Nicolas Mahut","Roger Federer","Rafael Nadal","John Isner"],"proof":"John Isner finally beat Nicolas Mahut","question":"Who won the match?"},{"correct":0,"options":["70 games to 68","7 games to 5","6 games to 4","6 games to 0"],"proof":"by 70 games to 68","question":"What was the score in the fifth set?"}],"title":"The Match That Would Not End","topic":"sport"},{"id":"td-003","level":1,"passage":"Venus takes 243 Earth days to spin around once, but only 225 Earth days to travel all the way around the Sun, so one day on Venus lasts longer than one whole year on Venus. The planet spins backwards compared with most other planets, so the Sun rises in the west there.","questions":[{"correct":0,"options":["243 Earth days","225 Earth days","365 Earth days","30 Earth days"],"proof":"takes 243 Earth days to spin around once","question":"How long does Venus take to spin around once?"},{"correct":3,"options":["100 Earth days","700 Earth days","243 Earth days","225 Earth days"],"proof":"only 225 Earth days to travel all the way around the Sun","question":"How long does Venus take to travel around the Sun?"},{"correct":2,"options":["A year is longer than a day","Venus has no days at all","A day is longer than a year","Venus has two suns"],"proof":"one day on Venus lasts longer than one whole year on Venus","question":"What is surprising about time on Venus?"}],"title":"The Planet Where Days Outlast Years","topic":"space"},{"id":"td-004","level":1,"passage":"Bananas are berries, but strawberries are not berries at all in the scientific sense, because a berry must grow from one flower with one ovary. Strawberries carry their seeds on the outside, which is unusual for a fruit, and a single strawberry can have about 200 seeds.","questions":[{"correct":1,"options":["Strawberry","Banana","Apple","Cherry"],"proof":"Bananas are berries","question":"Which of these fruits is a real berry?"},{"correct":3,"options":["Banana","Grape","Kiwifruit","Strawberry"],"proof":"strawberries are not berries at all","question":"Which of these fruits is NOT a real berry?"},{"correct":0,"options":["One flower with one ovary","A seed planted in winter","Two flowers joined together","The roots of the plant"],"proof":"a berry must grow from one flower with one ovary","question":"What must a berry grow from, according to the passage?"}],"title":"The Berry That Is Not a Berry","topic":"food"},{"id":"td-005","level":1,"passage":"In July 1518, a woman in the city of Strasbourg began dancing in the street and could not stop, and within a week 34 more people had joined her. Within a month about 400 people were dancing, with some dancing until they collapsed, and historians still do not know what caused the dancing plague.","questions":[{"correct":1,"options":["1815","1518","1918","1618"],"proof":"In July 1518","question":"In what year did the dancing plague begin?"},{"correct":2,"options":["Paris","London","Strasbourg","Berlin"],"proof":"in the city of Strasbourg","question":"In which city did the dancing begin?"},{"correct":0,"options":["34","400","12","100"],"proof":"within a week 34 more people had joined her","question":"How many more people had joined the dancing within a week?"}],"title":"The Town That Could Not Stop Dancing","topic":"weird history"},{"id":"td-006","level":1,"passage":"Sea otters hold paws while they sleep so they do not drift away from each other, and a sea otter can use a rock to crack open shellfish. Sea otters have the thickest fur of any animal, with up to a million hairs in a single square inch.","questions":[{"correct":0,"options":["Paws","Each other's tails","Pieces of seaweed","Shells"],"proof":"hold paws while they sleep","question":"What do sea otters hold while they sleep?"},{"correct":2,"options":["To keep warm","To catch fish","So they do not drift away from each other","To play a game"],"proof":"so they do not drift away from each other","question":"Why do sea otters hold paws while they sleep?"},{"correct":3,"options":["Its teeth","A sharp shell","Its claws","A rock"],"proof":"can use a rock to crack open shellfish","question":"What does a sea otter use to crack open shellfish?"}],"title":"The Otter That Holds Hands","topic":"animals"},{"id":"td-007","level":1,"passage":"The footprints left by Apollo astronauts on the Moon are still there today, more than 50 years after they were made. There is no wind or rain on the Moon to wash them away, so the footprints could last for millions of years.","questions":[{"correct":0,"options":["The footprints left by Apollo astronauts","A flag planted by a robot","A crashed satellite","A lunar base"],"proof":"footprints left by Apollo astronauts on the Moon are still there today","question":"What is still on the Moon today?"},{"correct":3,"options":["Alien visitors","The first robot rover","Moon explorers from China","Apollo astronauts"],"proof":"left by Apollo astronauts","question":"Who left the footprints on the Moon?"},{"correct":2,"options":["About 10 years ago","About 100 years ago","More than 50 years ago","About 5 years ago"],"proof":"more than 50 years after they were made","question":"How long ago were the footprints made?"}],"title":"Footprints That Never Fade","topic":"space"},{"id":"td-008","level":2,"passage":"In 2002, a football match in Madagascar ended with the score 149 to 0, the biggest win ever recorded. The losing team, SO l'Emyrne, scored 149 own goals on purpose to protest against the referee. Their rivals, AS Adema, won the match without scoring a single goal themselves.","questions":[{"correct":0,"options":["149 to 0","2 to 0","0 to 0","149 to 1"],"proof":"the score 149 to 0","question":"What was the final score of the match?"},{"correct":1,"options":["0","149","34","12"],"proof":"scored 149 own goals","question":"How many own goals did SO l'Emyrne score?"},{"correct":2,"options":["AS Adema","Madagascar United","SO l'Emyrne","The referee's team"],"proof":"SO l'Emyrne, scored 149 own goals on purpose","question":"Which team scored the own goals on purpose?"}],"title":"The Match That Ended 149 to 0","topic":"sport"},{"id":"td-009","level":2,"passage":"An octopus has three hearts and blue blood. Two of its hearts pump blood to its gills, while the third heart pumps blood to the rest of its body. When an octopus swims, the heart that serves its body stops beating, which is why octopuses prefer to crawl along the sea floor.","questions":[{"correct":1,"options":["Two","Three","Eight","One"],"proof":"has three hearts","question":"How many hearts does an octopus have?"},{"correct":2,"options":["Red","Green","Blue","Clear"],"proof":"blue blood","question":"What colour is an octopus's blood?"},{"correct":0,"options":["Its gills","The rest of its body","Its brain","Its arms"],"proof":"Two of its hearts pump blood to its gills","question":"What do two of the octopus's hearts pump blood to?"}],"title":"The Animal With Three Hearts","topic":"animals"},{"id":"td-010","level":2,"passage":"Archaeologists found jars of honey in Egyptian tombs that were more than 3,000 years old, and the honey was still good to eat. Honey lasts so long because it has almost no water in it, and germs need water to grow. The oldest jar ever tasted was found in the tomb of Tutankhamun, who ruled Egypt more than 3,300 years ago.","questions":[{"correct":3,"options":["More than 30,000 years old","About 300 years old","About 30 years old","More than 3,000 years old"],"proof":"more than 3,000 years old","question":"How old were the jars of honey found in the Egyptian tombs?"},{"correct":2,"options":["It is kept very cold","It is made from flowers","It has almost no water in it","It never sees sunlight"],"proof":"it has almost no water in it","question":"Why does honey last so long?"},{"correct":0,"options":["Water","Honey","Darkness","Cold"],"proof":"germs need water to grow","question":"What do germs need in order to grow?"}],"title":"Honey That Never Goes Off","topic":"food"},{"id":"td-011","level":2,"passage":"In 1932, the Australian army was sent to Western Australia to fight thousands of emus that were ruining farmers' wheat crops. Soldiers armed with machine guns chased the emus, but the birds could run at 50 kilometres per hour and scattered in small groups. After a month of trying, the army gave up and went home, so the emus won the Great Emu War.","questions":[{"correct":0,"options":["1932","1923","1942","1823"],"proof":"In 1932, the Australian army was sent","question":"In what year was the army sent to fight the emus?"},{"correct":1,"options":["The army's camps","Farmers' wheat crops","The soldiers' food stores","The railway lines"],"proof":"emus that were ruining farmers' wheat crops","question":"What were the emus ruining?"},{"correct":3,"options":["10 kilometres per hour","90 kilometres per hour","50 kilometres per day","50 kilometres per hour"],"proof":"run at 50 kilometres per hour","question":"How fast could the emus run?"}],"title":"The War the Army Lost to Birds","topic":"weird history"},{"id":"td-012","level":2,"passage":"Jupiter's Great Red Spot is a giant storm that has been raging for more than 300 years. The storm is wider than the whole Earth, and its winds can reach speeds of 430 kilometres per hour. The storm is slowly shrinking, and scientists think it might disappear one day.","questions":[{"correct":0,"options":["More than 300 years","About 30 years","About 3 years","More than 3,000 years"],"proof":"has been raging for more than 300 years","question":"How long has the Great Red Spot been raging?"},{"correct":1,"options":["The whole Moon","The whole Earth","The whole Sun","The whole of Jupiter"],"proof":"wider than the whole Earth","question":"What is the storm wider than?"},{"correct":2,"options":["43 kilometres per hour","300 kilometres per hour","430 kilometres per hour","4,300 kilometres per hour"],"proof":"winds can reach speeds of 430 kilometres per hour","question":"How fast can the storm's winds reach?"}],"title":"The Storm Bigger Than Earth","topic":"space"},{"id":"td-013","level":2,"passage":"Hundreds of years ago, the Aztecs used cacao beans as money, and you could buy a turkey for about 100 beans. A rabbit cost about 30 beans, and a load of firewood cost about 5 beans. The beans were also used to make a bitter chocolate drink that only rich people could afford.","questions":[{"correct":0,"options":["Cacao beans","Gold coins","Seashells","Coloured stones"],"proof":"used cacao beans as money","question":"What did the Aztecs use as money?"},{"correct":2,"options":["About 30 beans","About 5 beans","About 100 beans","About 1,000 beans"],"proof":"buy a turkey for about 100 beans","question":"How many beans could buy a turkey?"},{"correct":3,"options":["About 100 beans","About 5 beans","About 50 beans","About 30 beans"],"proof":"A rabbit cost about 30 beans","question":"How many beans did a rabbit cost?"}],"title":"Money You Could Eat","topic":"food"},{"id":"td-014","level":2,"passage":"In 1901, a 63-year-old schoolteacher named Annie Edson Taylor went over Niagara Falls in a wooden barrel, and she survived. She was the first person ever to survive the trip, and she did it to earn money for her retirement. Her barrel was made of oak and padded with a mattress, and her only injury was a small cut on her head.","questions":[{"correct":1,"options":["1801","1901","1910","1891"],"proof":"In 1901","question":"In what year did Annie Edson Taylor go over Niagara Falls?"},{"correct":0,"options":["Schoolteacher","Stunt performer","Sailor","Engineer"],"proof":"a 63-year-old schoolteacher named Annie Edson Taylor","question":"What job did Annie Edson Taylor have?"},{"correct":1,"options":["To win a bet with her friends","To earn money for her retirement","To test her new barrel","To become famous"],"proof":"to earn money for her retirement","question":"Why did she go over the falls?"}],"title":"The Teacher Who Rode a Barrel Over a Waterfall","topic":"weird history"},{"id":"td-015","level":3,"passage":"A blue whale's heart is about the size of a small car, and it weighs about 180 kilograms. Its tongue alone weighs as much as a whole elephant, about 2,700 kilograms. A blue whale's heart beats only 2 to 10 times a minute when it dives deep, and its call is louder than a jet engine.","questions":[{"correct":1,"options":["About the size of a bus","About the size of a small car","About the size of an elephant","About the size of a football"],"proof":"heart is about the size of a small car","question":"How big is a blue whale's heart?"},{"correct":0,"options":["About 2,700 kilograms","About 180 kilograms","About 20 kilograms","About 500 kilograms"],"proof":"tongue alone weighs as much as a whole elephant, about 2,700 kilograms","question":"How much does a blue whale's tongue weigh?"},{"correct":2,"options":["About 18 kilograms","About 1,800 kilograms","About 180 kilograms","About 2,700 kilograms"],"proof":"it weighs about 180 kilograms","question":"How much does a blue whale's heart weigh?"}],"title":"The Whale With a Car-Sized Heart","topic":"animals"},{"id":"td-016","level":3,"passage":"The longest cricket match ever played lasted 12 days, with 9 days of actual play, in South Africa in 1939. England needed just 42 more runs to win when the match had to stop, because the team had to catch their boat home. The match ended in a draw, and the players had scored a total of 1,981 runs.","questions":[{"correct":2,"options":["9 days","5 days","12 days","19 days"],"proof":"lasted 12 days","question":"How long did the longest cricket match last?"},{"correct":3,"options":["42 days","12 days","7 days","9 days"],"proof":"with 9 days of actual play","question":"How many days of actual play were there?"},{"correct":3,"options":["1,981 runs","12 runs","9 runs","42 runs"],"proof":"needed just 42 more runs to win","question":"How many more runs did England need to win?"}],"title":"The Cricket Match That Lasted 12 Days","topic":"sport"},{"id":"td-017","level":3,"passage":"A year on Neptune lasts 165 Earth years, because Neptune is so far from the Sun that it takes that long to travel around it once. A single day on Neptune lasts only about 16 hours, because the planet spins very quickly. Neptune was found in 1846 by studying maths, before anyone had seen it through a telescope.","questions":[{"correct":1,"options":["16 hours","165 Earth years","16 Earth years","1,000 Earth years"],"proof":"A year on Neptune lasts 165 Earth years","question":"How long is a year on Neptune?"},{"correct":0,"options":["About 16 hours","165 Earth years","About 24 hours","About 16 days"],"proof":"A single day on Neptune lasts only about 16 hours","question":"How long is a day on Neptune?"},{"correct":2,"options":["Because Neptune spins very slowly","Because Neptune never gets any sunlight","Because it is so far from the Sun","Because Neptune is the biggest planet"],"proof":"because Neptune is so far from the Sun","question":"Why is a year on Neptune so long?"}],"title":"The Planet With the Longest Year","topic":"space"},{"id":"td-018","level":3,"passage":"The largest pizza ever made covered 1,296 square metres and was baked in Los Angeles in 2023. The longest pizza ever made stretched 1,930 metres along a street in California in 2017. The largest pizza was topped with about 630,000 slices of pepperoni, and more than 100 pizza makers worked together to build the longest pizza.","questions":[{"correct":0,"options":["1,296 square metres","1,930 square metres","9,000 square metres","129 square metres"],"proof":"covered 1,296 square metres","question":"How big was the largest pizza ever made?"},{"correct":3,"options":["630 metres","193 metres","1,296 metres","1,930 metres"],"proof":"stretched 1,930 metres","question":"How long was the longest pizza ever made?"},{"correct":3,"options":["2017","2012","2002","2023"],"proof":"baked in Los Angeles in 2023","question":"In what year was the largest pizza baked?"}],"title":"The Biggest and Longest Pizzas Ever","topic":"food"},{"id":"td-019","level":3,"passage":"In 1919, a huge tank in Boston burst open and flooded the streets with 8.7 million litres of sticky molasses. The wave of molasses was about 8 metres high and raced along at 56 kilometres per hour. The flood killed 21 people and injured 150 more, and it took weeks to clean the sticky streets.","questions":[{"correct":0,"options":["8.7 million litres","21 million litres","150 million litres","870,000 litres"],"proof":"flooded the streets with 8.7 million litres of sticky molasses","question":"How much molasses flooded the streets of Boston?"},{"correct":3,"options":["21 metres","56 metres","2 metres","About 8 metres"],"proof":"was about 8 metres high","question":"How high was the wave of molasses?"},{"correct":2,"options":["8 kilometres per hour","21 kilometres per hour","56 kilometres per hour","150 kilometres per hour"],"proof":"raced along at 56 kilometres per hour","question":"How fast did the wave of molasses race along?"}],"title":"The Sticky Flood","topic":"weird history"},{"id":"td-020","level":3,"passage":"The fastest goal in World Cup history was scored after just 11 seconds, by Hakan Sukur of Turkey in 2002. The fastest goal in English Premier League history was scored after 7.69 seconds, by Shane Long of Southampton in 2019. Both records were set by strikers, and both goals came within seconds of the kick-off.","questions":[{"correct":0,"options":["After 11 seconds","After 7.69 seconds","After 30 seconds","After 2 minutes"],"proof":"scored after just 11 seconds","question":"How quickly was the fastest goal in World Cup history scored?"},{"correct":2,"options":["Shane Long","Pele","Hakan Sukur","David Beckham"],"proof":"by Hakan Sukur of Turkey in 2002","question":"Who scored the fastest goal in World Cup history?"},{"correct":3,"options":["After 30 seconds","After 1 minute","After 11 seconds","After 7.69 seconds"],"proof":"scored after 7.69 seconds","question":"How quickly was the fastest goal in Premier League history scored?"}],"title":"Goals in the Blink of an Eye","topic":"sport"}];
 const $ = (id) => document.getElementById(id);
 const screens = ["home", "briefing", "question", "casedone", "files"];
@@ -318,8 +321,83 @@ const state = {
   cycled: false,
   caseRecorded: false,  // this case already written to the history (once only)
   unlockedJustNow: false, // this case just opened the next level
-  muted: true,          // sound off by default; quiet sounds land Day 4
+  muted: true,          // sound off by default (section 6/10)
+  soundsPlayed: [],     // session-only log of sounds actually played (harness)
 };
+
+/* ---------- quiet desk sounds (Day 4, section 6) ----------
+   Synthesised with WebAudio - no audio files, no network, no loop.
+   Three sounds only, all quiet: a paper rustle when a case opens, a
+   single muted stamp thud when a case is solved, a soft pencil tap on
+   a wrong answer. Sound is off by default; the mute toggle on home
+   turns it on. The AudioContext is created lazily on a user gesture
+   (autoplay policy) and every call is guarded, so sound can never
+   throw, freeze or block play. */
+let audioCtx = null;
+function ensureAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+function noiseBuffer(ctx, seconds) {
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buf;
+}
+function playSound(name) {
+  // Records the attempt in the session log first, so the harness can
+  // tell a muted skip from a failed play. Plays nothing while muted.
+  state.soundsPlayed.push(name);
+  if (state.muted) return;
+  try {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (name === "rustle") {
+      // Paper rustle: a short band-passed noise burst, quiet.
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer(ctx, 0.25);
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 0.8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.07, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+      src.start(t); src.stop(t + 0.26);
+    } else if (name === "thud") {
+      // Muted stamp thud: a low sine dropping 90 -> 50 Hz, one beat.
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.setValueAtTime(90, t);
+      o.frequency.exponentialRampToValueAtTime(50, t + 0.14);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.17);
+    } else if (name === "tap") {
+      // Soft pencil tap: a brief 1200 Hz triangle blip, very quiet.
+      const o = ctx.createOscillator();
+      o.type = "triangle"; o.frequency.value = 1200;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.045, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.07);
+    }
+  } catch (e) { /* sound is decoration: never break play */ }
+}
 
 /* ---------- persistence (section 10: these four keys only) ---------- */
 const STORE = {
@@ -336,6 +414,13 @@ function loadPersisted() {
     if (p >= 0 && p <= 3) state.progress = p;
     const s = JSON.parse(localStorage.getItem(STORE.solved) || "[]");
     if (Array.isArray(s)) state.casesSolved = s.filter((c) => c && typeof c.caseNo === "number");
+    // Case numbers continue across reloads: the next case number starts
+    // after the last solved case, so the filing cabinet never shows two
+    // different cases with the same number (tester observation, Day 3).
+    // No new storage key - the count is derived from td.casesSolved,
+    // which section 10 already persists. A case started and put down
+    // burns its number, so the cabinet can skip a number, never repeat one.
+    state.caseNo = state.casesSolved.length;
     const m = localStorage.getItem(STORE.muted);
     if (m !== null) state.muted = JSON.parse(m) === true;
   } catch (e) { /* storage unavailable or corrupt: session only */ }
@@ -473,6 +558,7 @@ $("open-case-btn").addEventListener("click", () => {
   drawCase();
   renderBriefing();
   show("briefing");
+  playSound("rustle");
 });
 $("my-files-btn").addEventListener("click", () => {
   renderFiles();
@@ -482,6 +568,9 @@ $("mute-btn").addEventListener("click", () => {
   state.muted = !state.muted;
   savePersisted();
   renderMute();
+  // Turning sound on is itself a user gesture, so the context may start
+  // here; turning it off stops nothing (no loop ever runs).
+  if (!state.muted) ensureAudio();
 });
 function renderMute() {
   const btn = $("mute-btn");
@@ -536,6 +625,7 @@ $("start-case-btn").addEventListener("click", () => {
   state.qIndex = 0;
   renderQuestion();
   show("question");
+  playSound("rustle");
 });
 $("briefing-back-btn").addEventListener("click", () => show("home"));
 
@@ -596,6 +686,7 @@ function onOptionTap(btn) {
     btn.classList.add("wrong");
     btn.disabled = true;
     $("question-nudge").hidden = false;
+    playSound("tap");
   }
 }
 $("next-file-btn").addEventListener("click", () => {
@@ -647,12 +738,14 @@ function renderCaseSolved() {
   if (state.unlockedJustNow) {
     unlockNote.textContent = "Level " + state.unlockedLevel + " is open now - new files are in the drawer.";
   }
+  playSound("thud");
 }
 $("next-case-btn").addEventListener("click", () => {
   state.level = state.unlockedLevel; // a new case starts at the frontier level
   drawCase();
   renderBriefing();
   show("briefing");
+  playSound("rustle");
 });
 $("casedone-desk-btn").addEventListener("click", () => show("home"));
 
@@ -693,7 +786,7 @@ renderMute();
 
 /* Debug handle for the developer/tester harness. */
 window.__td = {
-  version: "day3",
+  version: "day4",
   get screen() { return state.screen; },
   get caseNo() { return state.caseNo; },
   get qIndex() { return state.qIndex; },
@@ -707,6 +800,9 @@ window.__td = {
   get progress() { return state.progress; },
   get casesSolved() { return state.casesSolved.length; },
   get cycled() { return state.cycled; },
+  get muted() { return state.muted; },
+  get sounds() { return state.soundsPlayed.slice(); },
+  get audioState() { return audioCtx ? audioCtx.state : "none"; },
   passages: PASSAGES.length,
   levels: [...new Set(PASSAGES.map((p) => p.level))].sort(),
   playCase: () => { drawCase(); renderBriefing(); show("briefing"); },
