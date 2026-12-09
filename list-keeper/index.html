@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>List Keeper - Practise remembering a shopping list</title>
+<style>
+  /* List Keeper - Day 1. Visual identity: a warm neighbourhood market
+     at golden hour. NOT the Six Moves punk style: no hot colours, no
+     chunky borders, no hard shadows, no stickers, no confetti, no neon.
+     Palette: awning cream, stall teal, tomato red, market gold, sage
+     green, chalk brown, wobble amber. Type floor: no text under 14px. */
+  :root{
+    --cream:#FFF6E8;
+    --card:#FFFDF6;
+    --teal:#2E7D6B;
+    --teal-dark:#256657;
+    --tomato:#D9553A;
+    --tomato-dark:#B8442C;
+    --gold:#E9A13B;
+    --gold-soft:#FBF3DF;
+    --sage:#8FAE8B;
+    --sage-soft:#DCE8DA;
+    --sage-pale:#EDF3EB;
+    --chalk:#5C4632;
+    --chalk-soft:#8A7360;
+    --amber:#C98A2B;
+    --amber-soft:#F7EBCF;
+    --line:#E8DCC8;
+    --white:#FFFFFF;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--cream); color:var(--chalk);
+    font:17px/1.6 "Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .awning{
+    height:18px;
+    background:repeating-linear-gradient(90deg, var(--teal) 0 36px, var(--cream) 36px 72px);
+    border-bottom:2px solid var(--teal);
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:24px 18px 64px}
+  h1,h2,h3,.display{
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    font-weight:700; letter-spacing:.01em; color:var(--teal);
+  }
+  h1{font-size:36px; line-height:1.1; margin:0 0 8px}
+  h2{font-size:26px; line-height:1.2; margin:0 0 10px}
+  h3{font-size:20px; line-height:1.3; margin:0 0 8px}
+  .tagline{font-size:18px; font-weight:700; color:var(--chalk); margin:0 0 6px}
+  .sub{font-size:17px; margin:0 0 24px}
+  .foot{font-size:14px; color:var(--chalk-soft); margin:28px 0 0; line-height:1.5}
+  .eyebrow{
+    font-size:14px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--chalk-soft); margin:0 0 8px;
+  }
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:22px 20px; margin:0 0 16px;
+    box-shadow:0 2px 4px rgba(92,70,50,.10);
+  }
+  .screen{display:none}
+  .screen.active{display:block; animation:fadeSlide .45s ease both}
+  @keyframes fadeSlide{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:none}}
+  button{
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; font-weight:700;
+    font-size:17px; cursor:pointer; min-height:48px; border-radius:14px; padding:12px 20px;
+  }
+  button:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
+  button:disabled{opacity:.55; cursor:default}
+  .btn-primary{
+    display:block; width:100%; background:var(--teal); color:var(--white);
+    border:2px solid var(--teal); margin:0 0 12px;
+  }
+  .btn-tomato{
+    display:block; width:100%; background:var(--tomato); color:var(--white);
+    border:2px solid var(--tomato); margin:0 0 12px; font-size:19px;
+  }
+  .btn-secondary{
+    display:block; width:100%; background:transparent; color:var(--teal);
+    border:2px solid var(--teal); margin:0 0 12px;
+  }
+  .btn-quiet{
+    background:transparent; border:0; color:var(--chalk-soft); min-height:44px;
+    padding:8px 12px; font-size:14px;
+  }
+  @media (hover:hover){
+    .btn-primary:hover{background:var(--teal-dark)}
+    .btn-tomato:hover{background:var(--tomato-dark)}
+    .btn-secondary:hover{background:var(--sage-pale)}
+    .tile:hover{background:var(--sage-soft)}
+    .btn-quiet:hover{color:var(--chalk)}
+  }
+  /* Home: level picker */
+  .levels{display:grid; gap:10px; margin:14px 0 6px}
+  .level-btn{
+    display:block; width:100%; text-align:left; background:var(--card);
+    color:var(--chalk); border:2px solid var(--sage); border-radius:14px;
+    padding:14px 16px; min-height:48px;
+  }
+  .level-btn.current{border-color:var(--teal); background:var(--sage-pale)}
+  .level-btn .lv-name{font-size:18px; color:var(--teal)}
+  .level-btn .lv-note{font-size:15px; font-weight:400; color:var(--chalk-soft)}
+  .rule{font-size:15px; color:var(--chalk-soft); margin:0 0 16px; line-height:1.5}
+  .stat{
+    background:var(--gold-soft); border:2px solid var(--gold); border-radius:14px;
+    padding:12px 16px; margin:0 0 16px; font-size:16px; color:var(--chalk);
+  }
+  .stat b{color:var(--teal)}
+  /* How to play panels */
+  .steps{display:grid; gap:10px; margin:16px 0}
+  .step{
+    background:var(--sage-pale); border:2px solid var(--sage); border-radius:14px;
+    padding:16px; font-size:17px;
+  }
+  .step b{display:block; font-size:18px; color:var(--teal); margin-bottom:4px}
+  /* List card */
+  .list-card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:22px 20px; margin:0 0 16px; position:relative;
+    box-shadow:0 2px 4px rgba(92,70,50,.10);
+  }
+  .list-card::before{
+    content:""; position:absolute; top:-9px; left:50%; margin-left:-9px;
+    width:18px; height:18px; border-radius:50%; background:var(--tomato);
+    border:2px solid var(--tomato-dark);
+  }
+  .list-row{
+    display:flex; align-items:center; gap:14px; padding:10px 4px;
+    border-bottom:1px dashed var(--line); font-size:20px;
+  }
+  .list-row:last-child{border-bottom:0}
+  .list-row .em{font-size:34px; line-height:1}
+  .talk{
+    background:var(--gold-soft); border:2px solid var(--gold); border-radius:14px;
+    padding:12px 16px; margin:16px 0 0; font-size:16px;
+  }
+  .talk b{color:var(--teal)}
+  .count-line{font-size:16px; color:var(--chalk-soft); margin:4px 0 0}
+  /* Shelf */
+  .basket-bar{
+    background:var(--card); border:2px solid var(--teal); border-radius:16px;
+    padding:14px 16px; margin:0 0 16px; box-shadow:0 2px 4px rgba(92,70,50,.10);
+  }
+  .basket-bar .to-go{font-size:19px; font-weight:700; color:var(--teal); margin:0 0 8px}
+  .basket-chips{display:flex; flex-wrap:wrap; gap:8px; min-height:44px}
+  .chip{
+    background:var(--gold-soft); border:2px solid var(--gold); border-radius:999px;
+    padding:6px 12px; font-size:16px; animation:hop .5s ease both;
+  }
+  @keyframes hop{0%{transform:translateY(-10px) scale(.9); opacity:0} 60%{transform:translateY(2px) scale(1.03)} 100%{transform:none; opacity:1}}
+  .shelf{display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:10px}
+  .tile{
+    background:var(--sage-pale); border:2px solid var(--sage); border-radius:14px;
+    padding:12px 6px 10px; min-height:96px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:4px; color:var(--chalk);
+    box-shadow:0 2px 4px rgba(92,70,50,.08);
+  }
+  .tile .em{font-size:38px; line-height:1}
+  .tile .wd{font-size:16px; line-height:1.25; text-align:center}
+  .tile.found{
+    background:var(--gold-soft); border-color:var(--gold);
+    box-shadow:0 0 0 3px rgba(233,161,59,.35);
+  }
+  .tile.found .wd::after{content:" ✓"; color:var(--teal); font-weight:700}
+  .tile.tried{opacity:.55}
+  .tile.wobble{animation:wobble .55s ease both}
+  @keyframes wobble{0%,100%{transform:rotate(0)} 25%{transform:rotate(-3deg)} 75%{transform:rotate(3deg)}}
+  .nudge{
+    background:var(--amber-soft); border:2px solid var(--amber); border-radius:14px;
+    padding:12px 16px; margin:16px 0 0; font-size:16px; color:var(--chalk);
+  }
+  /* Reveal */
+  .reveal-cols{display:grid; gap:16px}
+  @media (min-width:560px){ .reveal-cols{grid-template-columns:1fr 1fr} }
+  .reveal-copy{font-size:19px; font-weight:700; color:var(--teal); margin:0 0 6px}
+  .reveal-note{font-size:16px; margin:0 0 16px}
+  .mini-list{font-size:16px}
+  .mini-list .list-row{font-size:17px; padding:6px 4px}
+  .mini-list .list-row .em{font-size:26px}
+  @media (prefers-reduced-motion:reduce){
+    .screen.active{animation:none}
+    .chip{animation:none}
+    .tile.wobble{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="awning" aria-hidden="true"></div>
+<div class="wrap">
+
+  <!-- Home -->
+  <section class="screen active" id="screen-home">
+    <p class="eyebrow">A market game</p>
+    <h1>List Keeper</h1>
+    <p class="tagline">Practise remembering a shopping list.</p>
+    <p class="sub">Read the list, put it away, then find those exact things on the market shelf. Eight lists, one basket, no rush.</p>
+    <div class="card">
+      <h2>Choose your level</h2>
+      <div class="levels" id="home-levels">
+        <button class="level-btn current" data-level="1">
+          <span class="lv-name">Level 1 - Market Helper</span><br>
+          <span class="lv-note">4 things on each list, 12 tiles on the shelf.</span>
+        </button>
+        <button class="level-btn" data-level="2" disabled>
+          <span class="lv-name">Level 2 - Market Regular 🔒</span><br>
+          <span class="lv-note">6 things on each list, 16 tiles on the shelf.</span>
+        </button>
+        <button class="level-btn" data-level="3" disabled>
+          <span class="lv-name">Level 3 - Market Pro 🔒</span><br>
+          <span class="lv-note">8 things on each list, 20 tiles on the shelf.</span>
+        </button>
+      </div>
+      <p class="rule">Levels open when you finish 2 games at a level with at least 6 of 8 lists clean. Levels never drop.</p>
+    </div>
+    <div class="stat" id="best-stat"></div>
+    <button class="btn-primary" id="start-btn">Start shopping</button>
+    <button class="btn-secondary" id="howto-btn">How to play</button>
+    <button class="btn-quiet" id="reset-btn">Start back at Level 1</button>
+    <p class="foot">A game for practising holding a set of things in your head - in the market lists you play here.</p>
+  </section>
+
+  <!-- How to play -->
+  <section class="screen" id="screen-howto">
+    <p class="eyebrow">How to play</p>
+    <h2>Three steps, no rush</h2>
+    <div class="steps">
+      <div class="step"><b>1. Read the list</b>Take your time. The list stays put until you are ready.</div>
+      <div class="step"><b>2. Tap "Got it" when ready</b>The list is put away. You cannot peek at it again during that round - the shelf is from memory.</div>
+      <div class="step"><b>3. Find those things on the shelf</b>Tap the things that were on the list. A wrong pick just wobbles - keep looking until the basket is full.</div>
+    </div>
+    <p class="sub">A game for practising holding a set of things in your head - in the market lists you play here.</p>
+    <button class="btn-primary" id="howto-back-btn">Back home</button>
+  </section>
+
+  <!-- List card -->
+  <section class="screen" id="screen-list">
+    <p class="eyebrow" id="list-eyebrow">List 1 of 3</p>
+    <div class="list-card">
+      <h2 id="list-title">Picnic list</h2>
+      <p class="count-line" id="list-count">4 things to remember</p>
+      <div id="list-items"></div>
+      <div class="talk"><b>Talk it out - </b><span id="list-talk"></span></div>
+    </div>
+    <button class="btn-tomato" id="gotit-btn">Got it - take me to the shelf</button>
+    <button class="btn-quiet" id="list-home-btn">Back home</button>
+  </section>
+
+  <!-- Shelf -->
+  <section class="screen" id="screen-shelf">
+    <p class="eyebrow" id="shelf-eyebrow">List 1 of 3</p>
+    <div class="basket-bar">
+      <p class="to-go" id="shelf-count">You need 4 things.</p>
+      <div class="basket-chips" id="basket-chips"></div>
+    </div>
+    <div class="shelf" id="shelf-grid"></div>
+    <div class="nudge" id="shelf-nudge" hidden>Not on the list - keep looking!</div>
+    <p class="foot">Tap the things that were on the list. Order does not matter - any order counts.</p>
+  </section>
+
+  <!-- Reveal -->
+  <section class="screen" id="screen-reveal">
+    <p class="eyebrow" id="reveal-eyebrow">List 1 of 3 - all found</p>
+    <div class="reveal-cols">
+      <div class="list-card mini-list">
+        <h3 id="reveal-title">Picnic list</h3>
+        <div id="reveal-items"></div>
+      </div>
+      <div class="card">
+        <h3>Your basket</h3>
+        <div class="basket-chips" id="reveal-chips"></div>
+      </div>
+    </div>
+    <p class="reveal-copy" id="reveal-copy">Clean shop - every item, no wrong picks!</p>
+    <p class="reveal-note" id="reveal-note"></p>
+    <button class="btn-primary" id="next-list-btn">Next list</button>
+  </section>
+
+  <!-- End of game (Day 1: 3-list game; full 8-list results screen lands Day 2) -->
+  <section class="screen" id="screen-end">
+    <p class="eyebrow">All shopped</p>
+    <h2 id="end-title">You shopped 3 lists - 2 of them clean!</h2>
+    <div class="stat" id="end-longest"></div>
+    <div class="stat" id="end-best"></div>
+    <p class="sub" id="end-note"></p>
+    <button class="btn-primary" id="end-again-btn">Play again</button>
+    <button class="btn-secondary" id="end-home-btn">Home</button>
+  </section>
+
+</div>
+<script>
+"use strict";
+const POOL = [{"id":"picnic-01","items":[{"emoji":"🥪","word":"sandwiches"},{"emoji":"🍎","word":"apples"},{"emoji":"🥤","word":"lemonade"},{"emoji":"🧺","word":"blanket"}],"level":1,"shelf":[{"emoji":"🥪","onList":true,"word":"sandwiches"},{"emoji":"🍎","onList":true,"word":"apples"},{"emoji":"🥤","onList":true,"word":"lemonade"},{"emoji":"🧺","onList":true,"word":"blanket"},{"emoji":"🍊","onList":false,"word":"oranges"},{"emoji":"🍌","onList":false,"word":"bananas"},{"emoji":"🍪","onList":false,"word":"biscuits"},{"emoji":"🧀","onList":false,"word":"cheese"},{"emoji":"🍇","onList":false,"word":"grapes"},{"emoji":"🍰","onList":false,"word":"cake"},{"emoji":"🥕","onList":false,"word":"carrots"},{"emoji":"🥛","onList":false,"word":"milk"}],"theme":"Picnic","title":"Picnic list"},{"id":"birthday-01","items":[{"emoji":"🎂","word":"cake"},{"emoji":"🎈","word":"balloons"},{"emoji":"🕯️","word":"candles"},{"emoji":"🎉","word":"party hats"}],"level":1,"shelf":[{"emoji":"🎂","onList":true,"word":"cake"},{"emoji":"🎈","onList":true,"word":"balloons"},{"emoji":"🕯️","onList":true,"word":"candles"},{"emoji":"🎉","onList":true,"word":"party hats"},{"emoji":"🎁","onList":false,"word":"presents"},{"emoji":"🍬","onList":false,"word":"lollies"},{"emoji":"🍮","onList":false,"word":"jelly"},{"emoji":"🍟","onList":false,"word":"chips"},{"emoji":"🎵","onList":false,"word":"music"},{"emoji":"🎲","onList":false,"word":"games"},{"emoji":"🧃","onList":false,"word":"juice"},{"emoji":"🍦","onList":false,"word":"ice cream"}],"theme":"Birthday Party","title":"Birthday party list"},{"id":"beach-01","items":[{"emoji":"🪣","word":"bucket"},{"emoji":"🧴","word":"sunscreen"},{"emoji":"🩴","word":"thongs"},{"emoji":"🕶️","word":"sunglasses"}],"level":1,"shelf":[{"emoji":"🪣","onList":true,"word":"bucket"},{"emoji":"🧴","onList":true,"word":"sunscreen"},{"emoji":"🩴","onList":true,"word":"thongs"},{"emoji":"🕶️","onList":true,"word":"sunglasses"},{"emoji":"🐚","onList":false,"word":"shell"},{"emoji":"🦀","onList":false,"word":"crab"},{"emoji":"🍉","onList":false,"word":"watermelon"},{"emoji":"🏰","onList":false,"word":"sandcastle"},{"emoji":"🏖️","onList":false,"word":"beach umbrella"},{"emoji":"🤿","onList":false,"word":"snorkel"},{"emoji":"🍦","onList":false,"word":"ice cream"},{"emoji":"🐟","onList":false,"word":"fish"}],"theme":"Beach Day","title":"Beach day list"}];
+const TALK_PROMPTS = [
+  "which one will be hardest to remember?",
+  "is there a trick to remember these together?",
+  "which two go together?",
+  "picture them all in the basket - what do you see?"
+];
+const DAY1_GAME_SIZE = 3; /* Day 1 sample game: 3 lists. Day 2 moves to 8. */
+
+const $ = (id) => document.getElementById(id);
+function escapeHtml(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function shuffle(arr){
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const state = {
+  screen: "home",
+  level: 1,
+  unlockedLevel: 1,
+  bestList: 0,
+  basket: [],       /* unique list ids shopped, persisted */
+  games: [],        /* {level, clean, total} recent games, for the Day 3 unlock rule */
+  gameLists: [],
+  listIndex: 0,
+  list: null,
+  shelfOrder: [],
+  picked: new Set(),
+  triedWrong: new Set(),
+  cleanLists: 0,
+  longestClean: 0,
+  newBest: false,
+  gotItDone: false
+};
+
+function loadPersisted(){
+  try{
+    state.unlockedLevel = parseInt(localStorage.getItem("lk.unlockedLevel") || "1", 10) || 1;
+    state.bestList = parseInt(localStorage.getItem("lk.bestList") || "0", 10) || 0;
+    state.basket = JSON.parse(localStorage.getItem("lk.basket") || "[]");
+    state.games = JSON.parse(localStorage.getItem("lk.games") || "[]");
+  }catch(e){ /* storage unavailable - play unpersisted */ }
+}
+function savePersisted(){
+  try{
+    localStorage.setItem("lk.unlockedLevel", String(state.unlockedLevel));
+    localStorage.setItem("lk.bestList", String(state.bestList));
+    localStorage.setItem("lk.basket", JSON.stringify(state.basket));
+    localStorage.setItem("lk.games", JSON.stringify(state.games));
+  }catch(e){ /* storage unavailable - play unpersisted */ }
+}
+
+function show(id){
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  $("screen-" + id).classList.add("active");
+  state.screen = id;
+  window.scrollTo(0, 0);
+}
+
+function renderHome(){
+  $("best-stat").innerHTML = state.bestList > 0
+    ? "Best list ever: <b>" + state.bestList + " items</b> - the longest list you have shopped clean."
+    : "Best list ever: <b>no clean lists yet</b> - your longest clean list will show here.";
+  document.querySelectorAll("#home-levels .level-btn").forEach((b) => {
+    const lv = parseInt(b.dataset.level, 10);
+    b.classList.toggle("current", lv === state.level);
+    b.disabled = lv > state.unlockedLevel;
+  });
+  show("home");
+}
+
+function startGame(){
+  const pool = POOL.filter((l) => l.level === state.level);
+  state.gameLists = shuffle(pool).slice(0, DAY1_GAME_SIZE);
+  state.listIndex = 0;
+  state.cleanLists = 0;
+  state.longestClean = 0;
+  state.newBest = false;
+  renderListCard();
+}
+
+function renderListCard(){
+  const list = state.gameLists[state.listIndex];
+  state.list = list;
+  state.picked = new Set();
+  state.triedWrong = new Set();
+  state.gotItDone = false;
+  $("list-eyebrow").textContent = "List " + (state.listIndex + 1) + " of " + state.gameLists.length;
+  $("list-title").textContent = list.title;
+  $("list-count").textContent = list.items.length + " things to remember";
+  $("list-items").innerHTML = list.items.map((it) =>
+    "<div class=\"list-row\"><span class=\"em\">" + escapeHtml(it.emoji) + "</span><span>" + escapeHtml(it.word) + "</span></div>"
+  ).join("");
+  $("list-talk").textContent = TALK_PROMPTS[state.listIndex % TALK_PROMPTS.length];
+  $("gotit-btn").disabled = false;
+  show("list");
+}
+
+function gotIt(){
+  if (state.gotItDone) return; /* double-tap guard: the list is put away exactly once */
+  state.gotItDone = true;
+  $("gotit-btn").disabled = true;
+  state.shelfOrder = shuffle(state.list.shelf);
+  renderShelf();
+}
+
+function renderShelf(){
+  const list = state.list;
+  $("shelf-eyebrow").textContent = "List " + (state.listIndex + 1) + " of " + state.gameLists.length;
+  $("shelf-count").textContent = "You need " + list.items.length + " things.";
+  $("basket-chips").innerHTML = "";
+  $("shelf-nudge").hidden = true;
+  $("shelf-grid").innerHTML = state.shelfOrder.map((t, i) =>
+    "<button class=\"tile\" data-i=\"" + i + "\" data-word=\"" + escapeHtml(t.word) + "\" data-onlist=\"" + (t.onList ? "1" : "0") + "\">" +
+    "<span class=\"em\">" + escapeHtml(t.emoji) + "</span><span class=\"wd\">" + escapeHtml(t.word) + "</span></button>"
+  ).join("");
+  document.querySelectorAll("#shelf-grid .tile").forEach((tile) => {
+    tile.addEventListener("click", () => tapTile(tile));
+  });
+  show("shelf");
+}
+
+function tapTile(tile){
+  if (tile.disabled) return;
+  const word = tile.dataset.word;
+  const onList = tile.dataset.onlist === "1";
+  if (onList){
+    if (state.picked.has(word)) return;
+    state.picked.add(word);
+    tile.classList.add("found");
+    tile.disabled = true;
+    const item = state.list.items.find((it) => it.word === word);
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = item.emoji + " " + item.word;
+    $("basket-chips").appendChild(chip);
+    const left = state.list.items.length - state.picked.size;
+    $("shelf-count").textContent = left === 0 ? "All found - lovely shopping!" : left + " to go";
+    if (left === 0){
+      setTimeout(finishList, 650); /* let the last hop land before the reveal */
+    }
+  } else {
+    if (state.triedWrong.has(word)) return; /* a wrong tile counts once, re-taps change nothing */
+    state.triedWrong.add(word);
+    tile.classList.add("tried");
+    tile.classList.add("wobble");
+    $("shelf-nudge").hidden = false;
+  }
+}
+
+function finishList(){
+  const list = state.list;
+  const wrong = state.triedWrong.size;
+  const clean = wrong === 0;
+  if (clean){
+    state.cleanLists++;
+    if (list.items.length > state.longestClean) state.longestClean = list.items.length;
+    if (list.items.length > state.bestList){
+      state.bestList = list.items.length;
+      state.newBest = true;
+    }
+  }
+  if (!state.basket.includes(list.id)) state.basket.push(list.id);
+  $("reveal-eyebrow").textContent = "List " + (state.listIndex + 1) + " of " + state.gameLists.length + " - all found";
+  $("reveal-title").textContent = list.title;
+  $("reveal-items").innerHTML = list.items.map((it) =>
+    "<div class=\"list-row\"><span class=\"em\">" + escapeHtml(it.emoji) + "</span><span>" + escapeHtml(it.word) + "</span></div>"
+  ).join("");
+  $("reveal-chips").innerHTML = list.items.map((it) =>
+    "<span class=\"chip\">" + escapeHtml(it.emoji) + " " + escapeHtml(it.word) + "</span>"
+  ).join("");
+  $("reveal-copy").textContent = clean
+    ? "Clean shop - every item, no wrong picks!"
+    : "Got them all - " + wrong + " wrong pick" + (wrong === 1 ? "" : "s") + " this time";
+  $("reveal-note").textContent = clean
+    ? "You remembered the whole set. Lovely shopping."
+    : "The list is back beside your basket, so you can see what you remembered.";
+  savePersisted();
+  show("reveal");
+}
+
+function nextList(){
+  state.listIndex++;
+  if (state.listIndex >= state.gameLists.length) renderEnd();
+  else renderListCard();
+}
+
+function renderEnd(){
+  const total = state.gameLists.length;
+  const clean = state.cleanLists;
+  state.games.push({ level: state.level, clean: clean, total: total });
+  if (state.games.length > 10) state.games = state.games.slice(-10);
+  savePersisted();
+  $("end-title").textContent = "You shopped " + total + " lists - " + clean + " of them clean!";
+  $("end-longest").innerHTML = state.longestClean > 0
+    ? "Longest clean list this game: <b>" + state.longestClean + " items</b>."
+    : "No clean lists this game - every list still got shopped.";
+  $("end-best").innerHTML = state.newBest
+    ? "Best list ever: <b>" + state.bestList + " items</b> - a new best!"
+    : "Best list ever: <b>" + state.bestList + " items</b>.";
+  $("end-note").textContent = clean === 0
+    ? "Tricky lists this time - every list still got shopped!"
+    : clean === total
+      ? "Every list clean - lovely shopping."
+      : "Good shopping - the next game draws fresh lists.";
+  show("end");
+}
+
+function resetProgress(){
+  if (!window.confirm("Start back at Level 1? This clears your basket, your best list and your unlocked levels.")) return;
+  try{
+    localStorage.removeItem("lk.unlockedLevel");
+    localStorage.removeItem("lk.bestList");
+    localStorage.removeItem("lk.basket");
+    localStorage.removeItem("lk.games");
+  }catch(e){ /* storage unavailable */ }
+  state.unlockedLevel = 1;
+  state.bestList = 0;
+  state.basket = [];
+  state.games = [];
+  state.level = 1;
+  renderHome();
+}
+
+$("start-btn").addEventListener("click", startGame);
+$("howto-btn").addEventListener("click", () => show("howto"));
+$("howto-back-btn").addEventListener("click", renderHome);
+$("gotit-btn").addEventListener("click", gotIt);
+$("list-home-btn").addEventListener("click", renderHome);
+$("next-list-btn").addEventListener("click", nextList);
+$("end-again-btn").addEventListener("click", startGame);
+$("end-home-btn").addEventListener("click", renderHome);
+$("reset-btn").addEventListener("click", resetProgress);
+document.querySelectorAll("#home-levels .level-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    const lv = parseInt(b.dataset.level, 10);
+    if (lv <= state.unlockedLevel) state.level = lv;
+    renderHome();
+  });
+});
+
+/* ---------- boot ---------- */
+loadPersisted();
+state.level = 1;
+renderHome();
+
+/* Debug handle for the developer/tester harness. */
+window.__lk = {
+  version: "day1",
+  get screen() { return state.screen; },
+  get level() { return state.level; },
+  get unlockedLevel() { return state.unlockedLevel; },
+  get bestList() { return state.bestList; },
+  get basketCount() { return state.basket.length; },
+  get listId() { return state.list ? state.list.id : null; },
+  get listIndex() { return state.listIndex; },
+  get pickedCount() { return state.picked.size; },
+  get toGo() { return state.list ? state.list.items.length - state.picked.size : 0; },
+  get wrongPicks() { return state.triedWrong.size; },
+  get cleanLists() { return state.cleanLists; },
+  get longestClean() { return state.longestClean; },
+  get gameSize() { return state.gameLists.length; },
+  get gameListIds() { return state.gameLists.map((l) => l.id); },
+  pool: POOL.length,
+  levels: [...new Set(POOL.map((l) => l.level))].sort(),
+  start: () => startGame(),
+  gotIt: () => gotIt(),
+  tileIndex: (word) => state.shelfOrder.findIndex((t) => t.word === word)
+};
+</script>
+</body>
+</html>
