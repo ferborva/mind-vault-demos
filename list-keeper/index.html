@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>List Keeper - Practise remembering a shopping list</title>
 <style>
-  /* List Keeper - Day 1. Visual identity: a warm neighbourhood market
+  /* List Keeper - Day 2. Visual identity: a warm neighbourhood market
      at golden hour. NOT the Six Moves punk style: no hot colours, no
      chunky borders, no hard shadows, no stickers, no confetti, no neon.
      Palette: awning cream, stall teal, tomato red, market gold, sage
@@ -160,7 +160,8 @@
     box-shadow:0 2px 4px rgba(92,70,50,.08);
   }
   .tile .em{font-size:38px; line-height:1}
-  .tile .wd{font-size:16px; line-height:1.25; text-align:center}
+  .tile .wd{font-size:16px; line-height:1.25; text-align:center; width:100%; overflow-wrap:break-word; hyphens:auto}
+  @media (max-width:480px){ .tile .wd{font-size:14px} /* long words (marshmallow, strawberries) fit a 3-up phone tile */ .wrap{padding-left:14px; padding-right:14px} .tile{padding-left:4px; padding-right:4px} }
   .tile.found{
     background:var(--gold-soft); border-color:var(--gold);
     box-shadow:0 0 0 3px rgba(233,161,59,.35);
@@ -181,6 +182,28 @@
   .mini-list{font-size:16px}
   .mini-list .list-row{font-size:17px; padding:6px 4px}
   .mini-list .list-row .em{font-size:26px}
+  .basket-hint{font-size:14px; color:var(--chalk-soft); margin:0; display:flex; align-items:center; min-height:44px}
+  /* My basket gallery */
+  .gallery-group{margin:0 0 20px}
+  .gallery-group h3{margin:0 0 10px}
+  .gallery-cards{display:grid; gap:10px}
+  .g-card{
+    background:var(--card); border:2px solid var(--sage); border-radius:14px;
+    padding:14px 16px; box-shadow:0 2px 4px rgba(92,70,50,.08);
+  }
+  .g-card.unshopped{background:var(--sage-pale); border-style:dashed; border-color:var(--line)}
+  .g-card .g-title{font-size:17px; font-weight:700; color:var(--teal); margin:0 0 6px}
+  .g-card.unshopped .g-title{color:var(--chalk-soft)}
+  .g-items{display:flex; flex-wrap:wrap; gap:6px}
+  .g-item{
+    background:var(--gold-soft); border:2px solid var(--gold); border-radius:999px;
+    padding:4px 10px; font-size:15px;
+  }
+  .g-q{
+    background:var(--card); border:2px dashed var(--line); border-radius:999px;
+    padding:4px 12px; font-size:15px; color:var(--chalk-soft); font-weight:700;
+  }
+  .g-note{font-size:14px; color:var(--chalk-soft); margin:6px 0 0}
   @media (prefers-reduced-motion:reduce){
     .screen.active{animation:none}
     .chip{animation:none}
@@ -218,6 +241,7 @@
     </div>
     <div class="stat" id="best-stat"></div>
     <button class="btn-primary" id="start-btn">Start shopping</button>
+    <button class="btn-secondary" id="basket-btn">My basket</button>
     <button class="btn-secondary" id="howto-btn">How to play</button>
     <button class="btn-quiet" id="reset-btn">Start back at Level 1</button>
     <p class="foot">A game for practising holding a set of things in your head - in the market lists you play here.</p>
@@ -279,28 +303,39 @@
     <button class="btn-primary" id="next-list-btn">Next list</button>
   </section>
 
-  <!-- End of game (Day 1: 3-list game; full 8-list results screen lands Day 2) -->
+  <!-- End of game (Day 2: full 8-list results screen) -->
   <section class="screen" id="screen-end">
     <p class="eyebrow">All shopped</p>
-    <h2 id="end-title">You shopped 3 lists - 2 of them clean!</h2>
+    <h2 id="end-title">You shopped 8 lists - 6 of them clean!</h2>
     <div class="stat" id="end-longest"></div>
     <div class="stat" id="end-best"></div>
     <p class="sub" id="end-note"></p>
     <button class="btn-primary" id="end-again-btn">Play again</button>
+    <button class="btn-secondary" id="end-basket-btn">My basket</button>
     <button class="btn-secondary" id="end-home-btn">Home</button>
+  </section>
+
+  <!-- My basket gallery (Day 2) -->
+  <section class="screen" id="screen-basket">
+    <p class="eyebrow">My basket</p>
+    <h2>Lists you have shopped</h2>
+    <p class="sub" id="basket-count">0 of 8 lists shopped</p>
+    <div id="basket-groups"></div>
+    <p class="sub" id="basket-empty-note">Your basket is empty for now - go shopping and the lists you finish will land here.</p>
+    <button class="btn-primary" id="basket-back-btn">Back home</button>
   </section>
 
 </div>
 <script>
 "use strict";
-const POOL = [{"id":"picnic-01","items":[{"emoji":"🥪","word":"sandwiches"},{"emoji":"🍎","word":"apples"},{"emoji":"🥤","word":"lemonade"},{"emoji":"🧺","word":"blanket"}],"level":1,"shelf":[{"emoji":"🥪","onList":true,"word":"sandwiches"},{"emoji":"🍎","onList":true,"word":"apples"},{"emoji":"🥤","onList":true,"word":"lemonade"},{"emoji":"🧺","onList":true,"word":"blanket"},{"emoji":"🍊","onList":false,"word":"oranges"},{"emoji":"🍌","onList":false,"word":"bananas"},{"emoji":"🍪","onList":false,"word":"biscuits"},{"emoji":"🧀","onList":false,"word":"cheese"},{"emoji":"🍇","onList":false,"word":"grapes"},{"emoji":"🍰","onList":false,"word":"cake"},{"emoji":"🥕","onList":false,"word":"carrots"},{"emoji":"🥛","onList":false,"word":"milk"}],"theme":"Picnic","title":"Picnic list"},{"id":"birthday-01","items":[{"emoji":"🎂","word":"cake"},{"emoji":"🎈","word":"balloons"},{"emoji":"🕯️","word":"candles"},{"emoji":"🎉","word":"party hats"}],"level":1,"shelf":[{"emoji":"🎂","onList":true,"word":"cake"},{"emoji":"🎈","onList":true,"word":"balloons"},{"emoji":"🕯️","onList":true,"word":"candles"},{"emoji":"🎉","onList":true,"word":"party hats"},{"emoji":"🎁","onList":false,"word":"presents"},{"emoji":"🍬","onList":false,"word":"lollies"},{"emoji":"🍮","onList":false,"word":"jelly"},{"emoji":"🍟","onList":false,"word":"chips"},{"emoji":"🎵","onList":false,"word":"music"},{"emoji":"🎲","onList":false,"word":"games"},{"emoji":"🧃","onList":false,"word":"juice"},{"emoji":"🍦","onList":false,"word":"ice cream"}],"theme":"Birthday Party","title":"Birthday party list"},{"id":"beach-01","items":[{"emoji":"🪣","word":"bucket"},{"emoji":"🧴","word":"sunscreen"},{"emoji":"🩴","word":"thongs"},{"emoji":"🕶️","word":"sunglasses"}],"level":1,"shelf":[{"emoji":"🪣","onList":true,"word":"bucket"},{"emoji":"🧴","onList":true,"word":"sunscreen"},{"emoji":"🩴","onList":true,"word":"thongs"},{"emoji":"🕶️","onList":true,"word":"sunglasses"},{"emoji":"🐚","onList":false,"word":"shell"},{"emoji":"🦀","onList":false,"word":"crab"},{"emoji":"🍉","onList":false,"word":"watermelon"},{"emoji":"🏰","onList":false,"word":"sandcastle"},{"emoji":"🏖️","onList":false,"word":"beach umbrella"},{"emoji":"🤿","onList":false,"word":"snorkel"},{"emoji":"🍦","onList":false,"word":"ice cream"},{"emoji":"🐟","onList":false,"word":"fish"}],"theme":"Beach Day","title":"Beach day list"}];
+const POOL = [{"id":"picnic-01","items":[{"emoji":"🥪","word":"sandwiches"},{"emoji":"🍎","word":"apples"},{"emoji":"🥤","word":"lemonade"},{"emoji":"🧺","word":"blanket"}],"level":1,"shelf":[{"emoji":"🥪","onList":true,"word":"sandwiches"},{"emoji":"🍎","onList":true,"word":"apples"},{"emoji":"🥤","onList":true,"word":"lemonade"},{"emoji":"🧺","onList":true,"word":"blanket"},{"emoji":"🍊","onList":false,"word":"oranges"},{"emoji":"🍌","onList":false,"word":"bananas"},{"emoji":"🍪","onList":false,"word":"biscuits"},{"emoji":"🧀","onList":false,"word":"cheese"},{"emoji":"🍇","onList":false,"word":"grapes"},{"emoji":"🍰","onList":false,"word":"cake"},{"emoji":"🥕","onList":false,"word":"carrots"},{"emoji":"🥛","onList":false,"word":"milk"}],"theme":"Picnic","title":"Picnic list"},{"id":"birthday-01","items":[{"emoji":"🎂","word":"cake"},{"emoji":"🎈","word":"balloons"},{"emoji":"🕯️","word":"candles"},{"emoji":"🎉","word":"party hats"}],"level":1,"shelf":[{"emoji":"🎂","onList":true,"word":"cake"},{"emoji":"🎈","onList":true,"word":"balloons"},{"emoji":"🕯️","onList":true,"word":"candles"},{"emoji":"🎉","onList":true,"word":"party hats"},{"emoji":"🎁","onList":false,"word":"presents"},{"emoji":"🍬","onList":false,"word":"lollies"},{"emoji":"🍮","onList":false,"word":"jelly"},{"emoji":"🍟","onList":false,"word":"chips"},{"emoji":"🎵","onList":false,"word":"music"},{"emoji":"🎲","onList":false,"word":"games"},{"emoji":"🧃","onList":false,"word":"juice"},{"emoji":"🍦","onList":false,"word":"ice cream"}],"theme":"Birthday Party","title":"Birthday party list"},{"id":"beach-01","items":[{"emoji":"🪣","word":"bucket"},{"emoji":"🧴","word":"sunscreen"},{"emoji":"🩴","word":"thongs"},{"emoji":"🕶️","word":"sunglasses"}],"level":1,"shelf":[{"emoji":"🪣","onList":true,"word":"bucket"},{"emoji":"🧴","onList":true,"word":"sunscreen"},{"emoji":"🩴","onList":true,"word":"thongs"},{"emoji":"🕶️","onList":true,"word":"sunglasses"},{"emoji":"🐚","onList":false,"word":"shell"},{"emoji":"🦀","onList":false,"word":"crab"},{"emoji":"🍉","onList":false,"word":"watermelon"},{"emoji":"🏰","onList":false,"word":"sandcastle"},{"emoji":"🏖️","onList":false,"word":"beach umbrella"},{"emoji":"🤿","onList":false,"word":"snorkel"},{"emoji":"🍦","onList":false,"word":"ice cream"},{"emoji":"🐟","onList":false,"word":"fish"}],"theme":"Beach Day","title":"Beach day list"},{"id":"sports-01","theme":"Sports Kit","title":"Sports kit list","level":1,"items":[{"emoji":"⚽","word":"football"},{"emoji":"🛡️","word":"shin pads"},{"emoji":"💧","word":"water bottle"},{"emoji":"🎒","word":"sports bag"}],"shelf":[{"emoji":"⚽","word":"football","onList":true},{"emoji":"🛡️","word":"shin pads","onList":true},{"emoji":"💧","word":"water bottle","onList":true},{"emoji":"🎒","word":"sports bag","onList":true},{"emoji":"🧢","word":"cap","onList":false},{"emoji":"🪢","word":"skipping rope","onList":false},{"emoji":"🍱","word":"lunchbox","onList":false},{"emoji":"🧴","word":"sunscreen","onList":false},{"emoji":"🏸","word":"racket","onList":false},{"emoji":"👟","word":"football boots","onList":false},{"emoji":"🧦","word":"socks","onList":false},{"emoji":"🏅","word":"medal","onList":false}]},{"id":"camping-01","theme":"Camping Trip","title":"Camping trip list","level":1,"items":[{"emoji":"⛺","word":"tent"},{"emoji":"🔦","word":"torch"},{"emoji":"🛏️","word":"sleeping bag"},{"emoji":"🍡","word":"marshmallow"}],"shelf":[{"emoji":"⛺","word":"tent","onList":true},{"emoji":"🔦","word":"torch","onList":true},{"emoji":"🛏️","word":"sleeping bag","onList":true},{"emoji":"🍡","word":"marshmallow","onList":true},{"emoji":"🔥","word":"campfire","onList":false},{"emoji":"🎒","word":"backpack","onList":false},{"emoji":"🧭","word":"compass","onList":false},{"emoji":"🦟","word":"mozzie spray","onList":false},{"emoji":"🥫","word":"baked beans","onList":false},{"emoji":"🥾","word":"hiking boots","onList":false},{"emoji":"🔭","word":"binoculars","onList":false},{"emoji":"🧊","word":"esky","onList":false}]},{"id":"lunch-01","theme":"School Lunch","title":"School lunch list","level":1,"items":[{"emoji":"🌯","word":"wrap"},{"emoji":"🍎","word":"apple"},{"emoji":"🧃","word":"juice box"},{"emoji":"🍌","word":"banana"}],"shelf":[{"emoji":"🌯","word":"wrap","onList":true},{"emoji":"🍎","word":"apple","onList":true},{"emoji":"🧃","word":"juice box","onList":true},{"emoji":"🍌","word":"banana","onList":true},{"emoji":"🍘","word":"crackers","onList":false},{"emoji":"🧀","word":"cheese stick","onList":false},{"emoji":"🍿","word":"popcorn","onList":false},{"emoji":"🥕","word":"carrot sticks","onList":false},{"emoji":"🍓","word":"strawberries","onList":false},{"emoji":"🧁","word":"muffin","onList":false},{"emoji":"🍇","word":"grapes","onList":false},{"emoji":"🍑","word":"peach","onList":false}]},{"id":"garden-01","theme":"Garden Party","title":"Garden party list","level":1,"items":[{"emoji":"🧁","word":"cupcakes"},{"emoji":"🥤","word":"lemonade"},{"emoji":"✨","word":"fairy lights"},{"emoji":"🪑","word":"garden chairs"}],"shelf":[{"emoji":"🧁","word":"cupcakes","onList":true},{"emoji":"🥤","word":"lemonade","onList":true},{"emoji":"✨","word":"fairy lights","onList":true},{"emoji":"🪑","word":"garden chairs","onList":true},{"emoji":"🫖","word":"teapot","onList":false},{"emoji":"🥧","word":"jam tarts","onList":false},{"emoji":"📻","word":"radio","onList":false},{"emoji":"🧺","word":"picnic rug","onList":false},{"emoji":"🍦","word":"ice cream","onList":false},{"emoji":"🍉","word":"fruit platter","onList":false},{"emoji":"🎲","word":"party games","onList":false},{"emoji":"🍽️","word":"paper plates","onList":false}]},{"id":"baking-01","theme":"Rainy Day Baking","title":"Rainy day baking list","level":1,"items":[{"emoji":"🌾","word":"flour"},{"emoji":"🥚","word":"eggs"},{"emoji":"🥣","word":"mixing bowl"},{"emoji":"🍪","word":"biscuit cutters"}],"shelf":[{"emoji":"🌾","word":"flour","onList":true},{"emoji":"🥚","word":"eggs","onList":true},{"emoji":"🥣","word":"mixing bowl","onList":true},{"emoji":"🍪","word":"biscuit cutters","onList":true},{"emoji":"🧈","word":"butter","onList":false},{"emoji":"🧤","word":"oven mitts","onList":false},{"emoji":"📖","word":"recipe book","onList":false},{"emoji":"🥄","word":"wooden spoon","onList":false},{"emoji":"🍫","word":"chocolate chips","onList":false},{"emoji":"👕","word":"apron","onList":false},{"emoji":"🍬","word":"sugar","onList":false},{"emoji":"🏺","word":"mixing jug","onList":false}]}];
 const TALK_PROMPTS = [
   "which one will be hardest to remember?",
   "is there a trick to remember these together?",
   "which two go together?",
   "picture them all in the basket - what do you see?"
 ];
-const DAY1_GAME_SIZE = 3; /* Day 1 sample game: 3 lists. Day 2 moves to 8. */
+const GAME_SIZE = 8; /* Day 2: the full 8-list game. The pool holds 8 Level 1 lists. */
 
 const $ = (id) => document.getElementById(id);
 function escapeHtml(s){
@@ -372,7 +407,7 @@ function renderHome(){
 
 function startGame(){
   const pool = POOL.filter((l) => l.level === state.level);
-  state.gameLists = shuffle(pool).slice(0, DAY1_GAME_SIZE);
+  state.gameLists = shuffle(pool).slice(0, GAME_SIZE);
   state.listIndex = 0;
   state.cleanLists = 0;
   state.longestClean = 0;
@@ -409,7 +444,9 @@ function renderShelf(){
   const list = state.list;
   $("shelf-eyebrow").textContent = "List " + (state.listIndex + 1) + " of " + state.gameLists.length;
   $("shelf-count").textContent = "You need " + list.items.length + " things.";
-  $("basket-chips").innerHTML = "";
+  /* The hint sits in the chip row, so the bar is never tall and empty;
+     the first pick landing swaps it for a real chip. */
+  $("basket-chips").innerHTML = "<span class=\"basket-hint\">Nothing in the basket yet - your picks will land here.</span>";
   $("shelf-nudge").hidden = true;
   $("shelf-grid").innerHTML = state.shelfOrder.map((t, i) =>
     "<button class=\"tile\" data-i=\"" + i + "\" data-word=\"" + escapeHtml(t.word) + "\" data-onlist=\"" + (t.onList ? "1" : "0") + "\">" +
@@ -434,6 +471,8 @@ function tapTile(tile){
     const chip = document.createElement("span");
     chip.className = "chip";
     chip.textContent = item.emoji + " " + item.word;
+    const hint = $("basket-chips").querySelector(".basket-hint");
+    if (hint) hint.remove(); /* the first pick lands, the hint steps aside */
     $("basket-chips").appendChild(chip);
     const left = state.list.items.length - state.picked.size;
     $("shelf-count").textContent = left === 0 ? "All found - lovely shopping!" : left + " to go";
@@ -472,7 +511,7 @@ function finishList(){
   ).join("");
   $("reveal-copy").textContent = clean
     ? "Clean shop - every item, no wrong picks!"
-    : "Got them all - " + wrong + " wrong pick" + (wrong === 1 ? "" : "s") + " this time";
+    : "Got them all - " + wrong + " wrong pick" + (wrong === 1 ? "" : "s") + " this time.";
   $("reveal-note").textContent = clean
     ? "You remembered the whole set. Lovely shopping."
     : "The list is back beside your basket, so you can see what you remembered.";
@@ -498,13 +537,45 @@ function renderEnd(){
     : "No clean lists this game - every list still got shopped.";
   $("end-best").innerHTML = state.newBest
     ? "Best list ever: <b>" + state.bestList + " items</b> - a new best!"
-    : "Best list ever: <b>" + state.bestList + " items</b>.";
+    : state.bestList > 0
+      ? "Best list ever: <b>" + state.bestList + " items</b>."
+      : "Best list ever: <b>no clean lists yet</b> - your longest clean list will show here.";
   $("end-note").textContent = clean === 0
     ? "Tricky lists this time - every list still got shopped!"
     : clean === total
       ? "Every list clean - lovely shopping."
       : "Good shopping - the next game draws fresh lists.";
   show("end");
+}
+
+function renderBasket(){
+  /* Gallery of lists shopped, grouped by theme in pool order. Shopped
+     lists show their items; unshopped lists are greyed "?" silhouettes.
+     The count reads from the real pool and basket, never a hard number. */
+  const themes = [];
+  for (const l of POOL) if (!themes.includes(l.theme)) themes.push(l.theme);
+  $("basket-count").textContent = state.basket.length + " of " + POOL.length + " lists shopped";
+  $("basket-empty-note").hidden = state.basket.length > 0;
+  $("basket-groups").innerHTML = themes.map((theme) => {
+    const cards = POOL.filter((l) => l.theme === theme).map((l) => {
+      const shopped = state.basket.includes(l.id);
+      if (!shopped) {
+        const qs = l.items.map(() => "<span class=\"g-q\">?</span>").join("");
+        return "<div class=\"g-card unshopped\"><p class=\"g-title\">" + escapeHtml(l.title) + "</p>" +
+          "<div class=\"g-items\">" + qs + "</div>" +
+          "<p class=\"g-note\">Not shopped yet.</p></div>";
+      }
+      const chips = l.items.map((it) =>
+        "<span class=\"g-item\">" + escapeHtml(it.emoji) + " " + escapeHtml(it.word) + "</span>"
+      ).join("");
+      return "<div class=\"g-card\"><p class=\"g-title\">" + escapeHtml(l.title) + "</p>" +
+        "<div class=\"g-items\">" + chips + "</div>" +
+        "<p class=\"g-note\">Shopped ✓</p></div>";
+    }).join("");
+    return "<div class=\"gallery-group\"><h3>" + escapeHtml(theme) + "</h3>" +
+      "<div class=\"gallery-cards\">" + cards + "</div></div>";
+  }).join("");
+  show("basket");
 }
 
 function resetProgress(){
@@ -524,6 +595,9 @@ function resetProgress(){
 }
 
 $("start-btn").addEventListener("click", startGame);
+$("basket-btn").addEventListener("click", renderBasket);
+$("basket-back-btn").addEventListener("click", renderHome);
+$("end-basket-btn").addEventListener("click", renderBasket);
 $("howto-btn").addEventListener("click", () => show("howto"));
 $("howto-back-btn").addEventListener("click", renderHome);
 $("gotit-btn").addEventListener("click", gotIt);
@@ -547,12 +621,14 @@ renderHome();
 
 /* Debug handle for the developer/tester harness. */
 window.__lk = {
-  version: "day1",
+  version: "day2",
   get screen() { return state.screen; },
   get level() { return state.level; },
   get unlockedLevel() { return state.unlockedLevel; },
   get bestList() { return state.bestList; },
   get basketCount() { return state.basket.length; },
+  get basketIds() { return state.basket.slice(); },
+  get themes() { return [...new Set(POOL.map((l) => l.theme))]; },
   get listId() { return state.list ? state.list.id : null; },
   get listIndex() { return state.listIndex; },
   get pickedCount() { return state.picked.size; },
