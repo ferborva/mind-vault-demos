@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>List Keeper - Practise remembering a shopping list</title>
 <style>
-  /* List Keeper - Day 2. Visual identity: a warm neighbourhood market
+  /* List Keeper - Day 3. Visual identity: a warm neighbourhood market
      at golden hour. NOT the Six Moves punk style: no hot colours, no
      chunky borders, no hard shadows, no stickers, no confetti, no neon.
      Palette: awning cream, stall teal, tomato red, market gold, sage
@@ -91,6 +91,8 @@
     .btn-primary:hover{background:var(--teal-dark)}
     .btn-tomato:hover{background:var(--tomato-dark)}
     .btn-secondary:hover{background:var(--sage-pale)}
+    .mode-btn:hover{background:var(--sage-pale)}
+    .level-btn:hover{background:var(--sage-pale)}
     .tile:hover{background:var(--sage-soft)}
     .btn-quiet:hover{color:var(--chalk)}
   }
@@ -105,6 +107,27 @@
   .level-btn .lv-name{font-size:18px; color:var(--teal)}
   .level-btn .lv-note{font-size:15px; font-weight:400; color:var(--chalk-soft)}
   .rule{font-size:15px; color:var(--chalk-soft); margin:0 0 16px; line-height:1.5}
+  .unlock-progress{font-size:15px; color:var(--teal); margin:0 0 16px; line-height:1.5; font-weight:700}
+  /* Together mode picker */
+  .modes{display:grid; gap:10px; margin:14px 0 6px}
+  .mode-btn{
+    display:block; width:100%; text-align:left; background:var(--card);
+    color:var(--chalk); border:2px solid var(--sage); border-radius:14px;
+    padding:14px 16px; min-height:48px;
+  }
+  .mode-btn.current{border-color:var(--teal); background:var(--sage-pale)}
+  .mode-btn .mo-name{font-size:18px; color:var(--teal)}
+  .mode-btn .mo-note{font-size:15px; font-weight:400; color:var(--chalk-soft)}
+  /* Mode line on the list card and shelf (who reads, who taps) */
+  .modeline{
+    background:var(--sage-pale); border:2px solid var(--sage); border-radius:14px;
+    padding:12px 16px; margin:0 0 16px; font-size:16px;
+  }
+  .modeline b{color:var(--teal)}
+  .turnline{
+    background:var(--gold-soft); border:2px solid var(--gold); border-radius:14px;
+    padding:12px 16px; margin:0 0 16px; font-size:17px; font-weight:700; color:var(--teal);
+  }
   .stat{
     background:var(--gold-soft); border:2px solid var(--gold); border-radius:14px;
     padding:12px 16px; margin:0 0 16px; font-size:16px; color:var(--chalk);
@@ -223,21 +246,26 @@
     <p class="sub">Read the list, put it away, then find those exact things on the market shelf. Eight lists, one basket, no rush.</p>
     <div class="card">
       <h2>Choose your level</h2>
-      <div class="levels" id="home-levels">
-        <button class="level-btn current" data-level="1">
-          <span class="lv-name">Level 1 - Market Helper</span><br>
-          <span class="lv-note">4 things on each list, 12 tiles on the shelf.</span>
+      <div class="levels" id="home-levels"></div>
+      <p class="rule">Levels open when you finish 2 games at a level with at least 6 of 8 lists clean. Levels never drop.</p>
+      <p class="unlock-progress" id="unlock-progress" hidden></p>
+    </div>
+    <div class="card">
+      <h2>Playing together?</h2>
+      <div class="modes" id="home-modes">
+        <button class="mode-btn current" data-mode="solo">
+          <span class="mo-name">Solo</span><br>
+          <span class="mo-note">Just you, one list at a time.</span>
         </button>
-        <button class="level-btn" data-level="2" disabled>
-          <span class="lv-name">Level 2 - Market Regular 🔒</span><br>
-          <span class="lv-note">6 things on each list, 16 tiles on the shelf.</span>
+        <button class="mode-btn" data-mode="reader">
+          <span class="mo-name">Reader and Shopper</span><br>
+          <span class="mo-note">One reads the list aloud, the other shops the shelf. Roles swap every list.</span>
         </button>
-        <button class="level-btn" data-level="3" disabled>
-          <span class="lv-name">Level 3 - Market Pro 🔒</span><br>
-          <span class="lv-note">8 things on each list, 20 tiles on the shelf.</span>
+        <button class="mode-btn" data-mode="together">
+          <span class="mo-name">Shop Together</span><br>
+          <span class="mo-note">Read the list together, then take turns tapping the shelf.</span>
         </button>
       </div>
-      <p class="rule">Levels open when you finish 2 games at a level with at least 6 of 8 lists clean. Levels never drop.</p>
     </div>
     <div class="stat" id="best-stat"></div>
     <button class="btn-primary" id="start-btn">Start shopping</button>
@@ -257,12 +285,14 @@
       <div class="step"><b>3. Find those things on the shelf</b>Tap the things that were on the list. A wrong pick just wobbles - keep looking until the basket is full.</div>
     </div>
     <p class="sub">A game for practising holding a set of things in your head - in the market lists you play here.</p>
+    <p class="sub">Playing together? Choose Reader and Shopper or Shop Together on the home screen - one reads the list aloud while the other shops, or take turns tapping the shelf.</p>
     <button class="btn-primary" id="howto-back-btn">Back home</button>
   </section>
 
   <!-- List card -->
   <section class="screen" id="screen-list">
     <p class="eyebrow" id="list-eyebrow">List 1 of 3</p>
+    <div class="modeline" id="list-modeline" hidden></div>
     <div class="list-card">
       <h2 id="list-title">Picnic list</h2>
       <p class="count-line" id="list-count">4 things to remember</p>
@@ -273,9 +303,23 @@
     <button class="btn-quiet" id="list-home-btn">Back home</button>
   </section>
 
+  <!-- Hand-over (Reader and Shopper only): the list is put away, and the
+       shelf appears only after the Shopper's tap - the Reader never taps. -->
+  <section class="screen" id="screen-handover">
+    <p class="eyebrow" id="handover-eyebrow">List 1 of 3</p>
+    <div class="card">
+      <h2>List put away</h2>
+      <p class="sub" id="handover-text">Pass the device to the Shopper.</p>
+    </div>
+    <button class="btn-tomato" id="handover-btn">I am the Shopper - show me the shelf</button>
+    <button class="btn-quiet" id="handover-home-btn">Back home</button>
+  </section>
+
   <!-- Shelf -->
   <section class="screen" id="screen-shelf">
     <p class="eyebrow" id="shelf-eyebrow">List 1 of 3</p>
+    <div class="modeline" id="shelf-modeline" hidden></div>
+    <div class="turnline" id="shelf-turn" hidden></div>
     <div class="basket-bar">
       <p class="to-go" id="shelf-count">You need 4 things.</p>
       <div class="basket-chips" id="basket-chips"></div>
@@ -300,6 +344,7 @@
     </div>
     <p class="reveal-copy" id="reveal-copy">Clean shop - every item, no wrong picks!</p>
     <p class="reveal-note" id="reveal-note"></p>
+    <p class="reveal-note" id="reveal-swap" hidden></p>
     <button class="btn-primary" id="next-list-btn">Next list</button>
   </section>
 
@@ -307,6 +352,7 @@
   <section class="screen" id="screen-end">
     <p class="eyebrow">All shopped</p>
     <h2 id="end-title">You shopped 8 lists - 6 of them clean!</h2>
+    <div class="stat" id="end-unlock" hidden></div>
     <div class="stat" id="end-longest"></div>
     <div class="stat" id="end-best"></div>
     <p class="sub" id="end-note"></p>
@@ -328,14 +374,25 @@
 </div>
 <script>
 "use strict";
-const POOL = [{"id":"picnic-01","items":[{"emoji":"🥪","word":"sandwiches"},{"emoji":"🍎","word":"apples"},{"emoji":"🥤","word":"lemonade"},{"emoji":"🧺","word":"blanket"}],"level":1,"shelf":[{"emoji":"🥪","onList":true,"word":"sandwiches"},{"emoji":"🍎","onList":true,"word":"apples"},{"emoji":"🥤","onList":true,"word":"lemonade"},{"emoji":"🧺","onList":true,"word":"blanket"},{"emoji":"🍊","onList":false,"word":"oranges"},{"emoji":"🍌","onList":false,"word":"bananas"},{"emoji":"🍪","onList":false,"word":"biscuits"},{"emoji":"🧀","onList":false,"word":"cheese"},{"emoji":"🍇","onList":false,"word":"grapes"},{"emoji":"🍰","onList":false,"word":"cake"},{"emoji":"🥕","onList":false,"word":"carrots"},{"emoji":"🥛","onList":false,"word":"milk"}],"theme":"Picnic","title":"Picnic list"},{"id":"birthday-01","items":[{"emoji":"🎂","word":"cake"},{"emoji":"🎈","word":"balloons"},{"emoji":"🕯️","word":"candles"},{"emoji":"🎉","word":"party hats"}],"level":1,"shelf":[{"emoji":"🎂","onList":true,"word":"cake"},{"emoji":"🎈","onList":true,"word":"balloons"},{"emoji":"🕯️","onList":true,"word":"candles"},{"emoji":"🎉","onList":true,"word":"party hats"},{"emoji":"🎁","onList":false,"word":"presents"},{"emoji":"🍬","onList":false,"word":"lollies"},{"emoji":"🍮","onList":false,"word":"jelly"},{"emoji":"🍟","onList":false,"word":"chips"},{"emoji":"🎵","onList":false,"word":"music"},{"emoji":"🎲","onList":false,"word":"games"},{"emoji":"🧃","onList":false,"word":"juice"},{"emoji":"🍦","onList":false,"word":"ice cream"}],"theme":"Birthday Party","title":"Birthday party list"},{"id":"beach-01","items":[{"emoji":"🪣","word":"bucket"},{"emoji":"🧴","word":"sunscreen"},{"emoji":"🩴","word":"thongs"},{"emoji":"🕶️","word":"sunglasses"}],"level":1,"shelf":[{"emoji":"🪣","onList":true,"word":"bucket"},{"emoji":"🧴","onList":true,"word":"sunscreen"},{"emoji":"🩴","onList":true,"word":"thongs"},{"emoji":"🕶️","onList":true,"word":"sunglasses"},{"emoji":"🐚","onList":false,"word":"shell"},{"emoji":"🦀","onList":false,"word":"crab"},{"emoji":"🍉","onList":false,"word":"watermelon"},{"emoji":"🏰","onList":false,"word":"sandcastle"},{"emoji":"🏖️","onList":false,"word":"beach umbrella"},{"emoji":"🤿","onList":false,"word":"snorkel"},{"emoji":"🍦","onList":false,"word":"ice cream"},{"emoji":"🐟","onList":false,"word":"fish"}],"theme":"Beach Day","title":"Beach day list"},{"id":"sports-01","theme":"Sports Kit","title":"Sports kit list","level":1,"items":[{"emoji":"⚽","word":"football"},{"emoji":"🛡️","word":"shin pads"},{"emoji":"💧","word":"water bottle"},{"emoji":"🎒","word":"sports bag"}],"shelf":[{"emoji":"⚽","word":"football","onList":true},{"emoji":"🛡️","word":"shin pads","onList":true},{"emoji":"💧","word":"water bottle","onList":true},{"emoji":"🎒","word":"sports bag","onList":true},{"emoji":"🧢","word":"cap","onList":false},{"emoji":"🪢","word":"skipping rope","onList":false},{"emoji":"🍱","word":"lunchbox","onList":false},{"emoji":"🧴","word":"sunscreen","onList":false},{"emoji":"🏸","word":"racket","onList":false},{"emoji":"👟","word":"football boots","onList":false},{"emoji":"🧦","word":"socks","onList":false},{"emoji":"🏅","word":"medal","onList":false}]},{"id":"camping-01","theme":"Camping Trip","title":"Camping trip list","level":1,"items":[{"emoji":"⛺","word":"tent"},{"emoji":"🔦","word":"torch"},{"emoji":"🛏️","word":"sleeping bag"},{"emoji":"🍡","word":"marshmallow"}],"shelf":[{"emoji":"⛺","word":"tent","onList":true},{"emoji":"🔦","word":"torch","onList":true},{"emoji":"🛏️","word":"sleeping bag","onList":true},{"emoji":"🍡","word":"marshmallow","onList":true},{"emoji":"🔥","word":"campfire","onList":false},{"emoji":"🎒","word":"backpack","onList":false},{"emoji":"🧭","word":"compass","onList":false},{"emoji":"🦟","word":"mozzie spray","onList":false},{"emoji":"🥫","word":"baked beans","onList":false},{"emoji":"🥾","word":"hiking boots","onList":false},{"emoji":"🔭","word":"binoculars","onList":false},{"emoji":"🧊","word":"esky","onList":false}]},{"id":"lunch-01","theme":"School Lunch","title":"School lunch list","level":1,"items":[{"emoji":"🌯","word":"wrap"},{"emoji":"🍎","word":"apple"},{"emoji":"🧃","word":"juice box"},{"emoji":"🍌","word":"banana"}],"shelf":[{"emoji":"🌯","word":"wrap","onList":true},{"emoji":"🍎","word":"apple","onList":true},{"emoji":"🧃","word":"juice box","onList":true},{"emoji":"🍌","word":"banana","onList":true},{"emoji":"🍘","word":"crackers","onList":false},{"emoji":"🧀","word":"cheese stick","onList":false},{"emoji":"🍿","word":"popcorn","onList":false},{"emoji":"🥕","word":"carrot sticks","onList":false},{"emoji":"🍓","word":"strawberries","onList":false},{"emoji":"🧁","word":"muffin","onList":false},{"emoji":"🍇","word":"grapes","onList":false},{"emoji":"🍑","word":"peach","onList":false}]},{"id":"garden-01","theme":"Garden Party","title":"Garden party list","level":1,"items":[{"emoji":"🧁","word":"cupcakes"},{"emoji":"🥤","word":"lemonade"},{"emoji":"✨","word":"fairy lights"},{"emoji":"🪑","word":"garden chairs"}],"shelf":[{"emoji":"🧁","word":"cupcakes","onList":true},{"emoji":"🥤","word":"lemonade","onList":true},{"emoji":"✨","word":"fairy lights","onList":true},{"emoji":"🪑","word":"garden chairs","onList":true},{"emoji":"🫖","word":"teapot","onList":false},{"emoji":"🥧","word":"jam tarts","onList":false},{"emoji":"📻","word":"radio","onList":false},{"emoji":"🧺","word":"picnic rug","onList":false},{"emoji":"🍦","word":"ice cream","onList":false},{"emoji":"🍉","word":"fruit platter","onList":false},{"emoji":"🎲","word":"party games","onList":false},{"emoji":"🍽️","word":"paper plates","onList":false}]},{"id":"baking-01","theme":"Rainy Day Baking","title":"Rainy day baking list","level":1,"items":[{"emoji":"🌾","word":"flour"},{"emoji":"🥚","word":"eggs"},{"emoji":"🥣","word":"mixing bowl"},{"emoji":"🍪","word":"biscuit cutters"}],"shelf":[{"emoji":"🌾","word":"flour","onList":true},{"emoji":"🥚","word":"eggs","onList":true},{"emoji":"🥣","word":"mixing bowl","onList":true},{"emoji":"🍪","word":"biscuit cutters","onList":true},{"emoji":"🧈","word":"butter","onList":false},{"emoji":"🧤","word":"oven mitts","onList":false},{"emoji":"📖","word":"recipe book","onList":false},{"emoji":"🥄","word":"wooden spoon","onList":false},{"emoji":"🍫","word":"chocolate chips","onList":false},{"emoji":"👕","word":"apron","onList":false},{"emoji":"🍬","word":"sugar","onList":false},{"emoji":"🏺","word":"mixing jug","onList":false}]}];
+const POOL = [{"id":"picnic-01","items":[{"emoji":"🥪","word":"sandwiches"},{"emoji":"🍎","word":"apples"},{"emoji":"🥤","word":"lemonade"},{"emoji":"🧺","word":"blanket"}],"level":1,"shelf":[{"emoji":"🥪","onList":true,"word":"sandwiches"},{"emoji":"🍎","onList":true,"word":"apples"},{"emoji":"🥤","onList":true,"word":"lemonade"},{"emoji":"🧺","onList":true,"word":"blanket"},{"emoji":"🍊","onList":false,"word":"oranges"},{"emoji":"🍌","onList":false,"word":"bananas"},{"emoji":"🍪","onList":false,"word":"biscuits"},{"emoji":"🧀","onList":false,"word":"cheese"},{"emoji":"🍇","onList":false,"word":"grapes"},{"emoji":"🍰","onList":false,"word":"cake"},{"emoji":"🥕","onList":false,"word":"carrots"},{"emoji":"🥛","onList":false,"word":"milk"}],"theme":"Picnic","title":"Picnic list"},{"id":"birthday-01","items":[{"emoji":"🎂","word":"cake"},{"emoji":"🎈","word":"balloons"},{"emoji":"🕯️","word":"candles"},{"emoji":"🎉","word":"party hats"}],"level":1,"shelf":[{"emoji":"🎂","onList":true,"word":"cake"},{"emoji":"🎈","onList":true,"word":"balloons"},{"emoji":"🕯️","onList":true,"word":"candles"},{"emoji":"🎉","onList":true,"word":"party hats"},{"emoji":"🎁","onList":false,"word":"presents"},{"emoji":"🍬","onList":false,"word":"lollies"},{"emoji":"🍮","onList":false,"word":"jelly"},{"emoji":"🍟","onList":false,"word":"chips"},{"emoji":"🎵","onList":false,"word":"music"},{"emoji":"🎲","onList":false,"word":"games"},{"emoji":"🧃","onList":false,"word":"juice"},{"emoji":"🍦","onList":false,"word":"ice cream"}],"theme":"Birthday Party","title":"Birthday party list"},{"id":"beach-01","items":[{"emoji":"🪣","word":"bucket"},{"emoji":"🧴","word":"sunscreen"},{"emoji":"🩴","word":"thongs"},{"emoji":"🕶️","word":"sunglasses"}],"level":1,"shelf":[{"emoji":"🪣","onList":true,"word":"bucket"},{"emoji":"🧴","onList":true,"word":"sunscreen"},{"emoji":"🩴","onList":true,"word":"thongs"},{"emoji":"🕶️","onList":true,"word":"sunglasses"},{"emoji":"🐚","onList":false,"word":"shell"},{"emoji":"🦀","onList":false,"word":"crab"},{"emoji":"🍉","onList":false,"word":"watermelon"},{"emoji":"🏰","onList":false,"word":"sandcastle"},{"emoji":"🏖️","onList":false,"word":"beach umbrella"},{"emoji":"🤿","onList":false,"word":"snorkel"},{"emoji":"🍦","onList":false,"word":"ice cream"},{"emoji":"🐟","onList":false,"word":"fish"}],"theme":"Beach Day","title":"Beach day list"},{"id":"sports-01","theme":"Sports Kit","title":"Sports kit list","level":1,"items":[{"emoji":"⚽","word":"football"},{"emoji":"🛡️","word":"shin pads"},{"emoji":"💧","word":"water bottle"},{"emoji":"🎒","word":"sports bag"}],"shelf":[{"emoji":"⚽","word":"football","onList":true},{"emoji":"🛡️","word":"shin pads","onList":true},{"emoji":"💧","word":"water bottle","onList":true},{"emoji":"🎒","word":"sports bag","onList":true},{"emoji":"🧢","word":"cap","onList":false},{"emoji":"🪢","word":"skipping rope","onList":false},{"emoji":"🍱","word":"lunchbox","onList":false},{"emoji":"🧴","word":"sunscreen","onList":false},{"emoji":"🏸","word":"racket","onList":false},{"emoji":"👟","word":"football boots","onList":false},{"emoji":"🧦","word":"socks","onList":false},{"emoji":"🏅","word":"medal","onList":false}]},{"id":"camping-01","theme":"Camping Trip","title":"Camping trip list","level":1,"items":[{"emoji":"⛺","word":"tent"},{"emoji":"🔦","word":"torch"},{"emoji":"🛏️","word":"sleeping bag"},{"emoji":"🍡","word":"marshmallow"}],"shelf":[{"emoji":"⛺","word":"tent","onList":true},{"emoji":"🔦","word":"torch","onList":true},{"emoji":"🛏️","word":"sleeping bag","onList":true},{"emoji":"🍡","word":"marshmallow","onList":true},{"emoji":"🔥","word":"campfire","onList":false},{"emoji":"🎒","word":"backpack","onList":false},{"emoji":"🧭","word":"compass","onList":false},{"emoji":"🦟","word":"mozzie spray","onList":false},{"emoji":"🥫","word":"baked beans","onList":false},{"emoji":"🥾","word":"hiking boots","onList":false},{"emoji":"🔭","word":"binoculars","onList":false},{"emoji":"🧊","word":"esky","onList":false}]},{"id":"lunch-01","theme":"School Lunch","title":"School lunch list","level":1,"items":[{"emoji":"🌯","word":"wrap"},{"emoji":"🍎","word":"apple"},{"emoji":"🧃","word":"juice box"},{"emoji":"🍌","word":"banana"}],"shelf":[{"emoji":"🌯","word":"wrap","onList":true},{"emoji":"🍎","word":"apple","onList":true},{"emoji":"🧃","word":"juice box","onList":true},{"emoji":"🍌","word":"banana","onList":true},{"emoji":"🍘","word":"crackers","onList":false},{"emoji":"🧀","word":"cheese stick","onList":false},{"emoji":"🍿","word":"popcorn","onList":false},{"emoji":"🥕","word":"carrot sticks","onList":false},{"emoji":"🍓","word":"strawberries","onList":false},{"emoji":"🧁","word":"muffin","onList":false},{"emoji":"🍇","word":"grapes","onList":false},{"emoji":"🍑","word":"peach","onList":false}]},{"id":"garden-01","theme":"Garden Party","title":"Garden party list","level":1,"items":[{"emoji":"🧁","word":"cupcakes"},{"emoji":"🥤","word":"lemonade"},{"emoji":"✨","word":"fairy lights"},{"emoji":"🪑","word":"garden chairs"}],"shelf":[{"emoji":"🧁","word":"cupcakes","onList":true},{"emoji":"🥤","word":"lemonade","onList":true},{"emoji":"✨","word":"fairy lights","onList":true},{"emoji":"🪑","word":"garden chairs","onList":true},{"emoji":"🫖","word":"teapot","onList":false},{"emoji":"🥧","word":"jam tarts","onList":false},{"emoji":"📻","word":"radio","onList":false},{"emoji":"🧺","word":"picnic rug","onList":false},{"emoji":"🍦","word":"ice cream","onList":false},{"emoji":"🍉","word":"fruit platter","onList":false},{"emoji":"🎲","word":"party games","onList":false},{"emoji":"🍽️","word":"paper plates","onList":false}]},{"id":"baking-01","theme":"Rainy Day Baking","title":"Rainy day baking list","level":1,"items":[{"emoji":"🌾","word":"flour"},{"emoji":"🥚","word":"eggs"},{"emoji":"🥣","word":"mixing bowl"},{"emoji":"🍪","word":"biscuit cutters"}],"shelf":[{"emoji":"🌾","word":"flour","onList":true},{"emoji":"🥚","word":"eggs","onList":true},{"emoji":"🥣","word":"mixing bowl","onList":true},{"emoji":"🍪","word":"biscuit cutters","onList":true},{"emoji":"🧈","word":"butter","onList":false},{"emoji":"🧤","word":"oven mitts","onList":false},{"emoji":"📖","word":"recipe book","onList":false},{"emoji":"🥄","word":"wooden spoon","onList":false},{"emoji":"🍫","word":"chocolate chips","onList":false},{"emoji":"👕","word":"apron","onList":false},{"emoji":"🍬","word":"sugar","onList":false},{"emoji":"🏺","word":"mixing jug","onList":false}]},{"id":"picnic-02","theme":"Picnic","title":"Picnic list","level":2,"items":[{"emoji":"🥐","word":"ham rolls"},{"emoji":"🍓","word":"strawberries"},{"emoji":"🍊","word":"orange juice"},{"emoji":"🧀","word":"cheese"},{"emoji":"🍇","word":"grapes"},{"emoji":"🧺","word":"picnic rug"}],"shelf":[{"emoji":"🥐","word":"ham rolls","onList":true},{"emoji":"🍓","word":"strawberries","onList":true},{"emoji":"🍊","word":"orange juice","onList":true},{"emoji":"🧀","word":"cheese","onList":true},{"emoji":"🍇","word":"grapes","onList":true},{"emoji":"🧺","word":"picnic rug","onList":true},{"emoji":"🍎","word":"apples","onList":false},{"emoji":"🍌","word":"bananas","onList":false},{"emoji":"🍪","word":"biscuits","onList":false},{"emoji":"🥤","word":"lemonade","onList":false},{"emoji":"🍰","word":"cake","onList":false},{"emoji":"🥕","word":"carrots","onList":false},{"emoji":"🥛","word":"milk","onList":false},{"emoji":"🍿","word":"popcorn","onList":false},{"emoji":"🧁","word":"muffins","onList":false},{"emoji":"💧","word":"water bottle","onList":false}]},{"id":"birthday-02","theme":"Birthday Party","title":"Birthday party list","level":2,"items":[{"emoji":"🎂","word":"chocolate cake"},{"emoji":"🎁","word":"presents"},{"emoji":"🍬","word":"lollies"},{"emoji":"🍮","word":"jelly"},{"emoji":"🎲","word":"party games"},{"emoji":"🍦","word":"ice cream"}],"shelf":[{"emoji":"🎂","word":"chocolate cake","onList":true},{"emoji":"🎁","word":"presents","onList":true},{"emoji":"🍬","word":"lollies","onList":true},{"emoji":"🍮","word":"jelly","onList":true},{"emoji":"🎲","word":"party games","onList":true},{"emoji":"🍦","word":"ice cream","onList":true},{"emoji":"🍰","word":"strawberry cake","onList":false},{"emoji":"🧁","word":"cupcakes","onList":false},{"emoji":"🎈","word":"balloons","onList":false},{"emoji":"🕯️","word":"candles","onList":false},{"emoji":"🎉","word":"party hats","onList":false},{"emoji":"🎵","word":"music","onList":false},{"emoji":"🧃","word":"juice","onList":false},{"emoji":"🍟","word":"chips","onList":false},{"emoji":"✨","word":"fairy lights","onList":false},{"emoji":"🎀","word":"party ribbons","onList":false}]},{"id":"beach-02","theme":"Beach Day","title":"Beach day list","level":2,"items":[{"emoji":"🏰","word":"sandcastle"},{"emoji":"🏖️","word":"beach umbrella"},{"emoji":"🤿","word":"snorkel"},{"emoji":"🍉","word":"watermelon"},{"emoji":"🦀","word":"crab"},{"emoji":"🐚","word":"shell"}],"shelf":[{"emoji":"🏰","word":"sandcastle","onList":true},{"emoji":"🏖️","word":"beach umbrella","onList":true},{"emoji":"🤿","word":"snorkel","onList":true},{"emoji":"🍉","word":"watermelon","onList":true},{"emoji":"🦀","word":"crab","onList":true},{"emoji":"🐚","word":"shell","onList":true},{"emoji":"🪣","word":"bucket","onList":false},{"emoji":"🧴","word":"sunscreen","onList":false},{"emoji":"🩴","word":"thongs","onList":false},{"emoji":"🕶️","word":"sunglasses","onList":false},{"emoji":"🐟","word":"fish","onList":false},{"emoji":"🍦","word":"ice cream","onList":false},{"emoji":"🏐","word":"beach ball","onList":false},{"emoji":"👒","word":"sun hat","onList":false},{"emoji":"🥽","word":"swimming goggles","onList":false},{"emoji":"🛟","word":"ring buoy","onList":false}]},{"id":"sports-02","theme":"Sports Kit","title":"Sports kit list","level":2,"items":[{"emoji":"👟","word":"football boots"},{"emoji":"🧢","word":"cap"},{"emoji":"🪢","word":"skipping rope"},{"emoji":"🏸","word":"racket"},{"emoji":"🧦","word":"socks"},{"emoji":"🏅","word":"medal"}],"shelf":[{"emoji":"👟","word":"football boots","onList":true},{"emoji":"🧢","word":"cap","onList":true},{"emoji":"🪢","word":"skipping rope","onList":true},{"emoji":"🏸","word":"racket","onList":true},{"emoji":"🧦","word":"socks","onList":true},{"emoji":"🏅","word":"medal","onList":true},{"emoji":"⚽","word":"football","onList":false},{"emoji":"🛡️","word":"shin pads","onList":false},{"emoji":"💧","word":"water bottle","onList":false},{"emoji":"🎒","word":"sports bag","onList":false},{"emoji":"🧴","word":"sunscreen","onList":false},{"emoji":"🍱","word":"lunchbox","onList":false},{"emoji":"🏀","word":"basketball","onList":false},{"emoji":"🎾","word":"tennis ball","onList":false},{"emoji":"🥅","word":"goal net","onList":false},{"emoji":"🏆","word":"trophy","onList":false}]},{"id":"camping-02","theme":"Camping Trip","title":"Camping trip list","level":2,"items":[{"emoji":"🔥","word":"campfire"},{"emoji":"🎒","word":"backpack"},{"emoji":"🧭","word":"compass"},{"emoji":"🦟","word":"mozzie spray"},{"emoji":"🥫","word":"baked beans"},{"emoji":"🥾","word":"hiking boots"}],"shelf":[{"emoji":"🔥","word":"campfire","onList":true},{"emoji":"🎒","word":"backpack","onList":true},{"emoji":"🧭","word":"compass","onList":true},{"emoji":"🦟","word":"mozzie spray","onList":true},{"emoji":"🥫","word":"baked beans","onList":true},{"emoji":"🥾","word":"hiking boots","onList":true},{"emoji":"⛺","word":"tent","onList":false},{"emoji":"🔦","word":"torch","onList":false},{"emoji":"🛏️","word":"sleeping bag","onList":false},{"emoji":"🍡","word":"marshmallow","onList":false},{"emoji":"🔭","word":"binoculars","onList":false},{"emoji":"🧊","word":"esky","onList":false},{"emoji":"🎣","word":"fishing rod","onList":false},{"emoji":"🗺️","word":"map","onList":false},{"emoji":"💧","word":"water bottle","onList":false},{"emoji":"🥜","word":"trail mix","onList":false}]},{"id":"lunch-02","theme":"School Lunch","title":"School lunch list","level":2,"items":[{"emoji":"🍘","word":"crackers"},{"emoji":"🧀","word":"cheese stick"},{"emoji":"🍿","word":"popcorn"},{"emoji":"🥕","word":"carrot sticks"},{"emoji":"🍓","word":"strawberries"},{"emoji":"🧁","word":"muffin"}],"shelf":[{"emoji":"🍘","word":"crackers","onList":true},{"emoji":"🧀","word":"cheese stick","onList":true},{"emoji":"🍿","word":"popcorn","onList":true},{"emoji":"🥕","word":"carrot sticks","onList":true},{"emoji":"🍓","word":"strawberries","onList":true},{"emoji":"🧁","word":"muffin","onList":true},{"emoji":"🌯","word":"wrap","onList":false},{"emoji":"🍎","word":"apple","onList":false},{"emoji":"🧃","word":"juice box","onList":false},{"emoji":"🍌","word":"banana","onList":false},{"emoji":"🍇","word":"grapes","onList":false},{"emoji":"🍑","word":"peach","onList":false},{"emoji":"🥪","word":"sandwich","onList":false},{"emoji":"🥛","word":"milk","onList":false},{"emoji":"🍊","word":"orange","onList":false},{"emoji":"🍪","word":"biscuits","onList":false}]},{"id":"garden-02","theme":"Garden Party","title":"Garden party list","level":2,"items":[{"emoji":"🫖","word":"teapot"},{"emoji":"🥧","word":"jam tarts"},{"emoji":"📻","word":"radio"},{"emoji":"🍉","word":"fruit platter"},{"emoji":"🍽️","word":"paper plates"},{"emoji":"🍦","word":"ice cream"}],"shelf":[{"emoji":"🫖","word":"teapot","onList":true},{"emoji":"🥧","word":"jam tarts","onList":true},{"emoji":"📻","word":"radio","onList":true},{"emoji":"🍉","word":"fruit platter","onList":true},{"emoji":"🍽️","word":"paper plates","onList":true},{"emoji":"🍦","word":"ice cream","onList":true},{"emoji":"🧁","word":"cupcakes","onList":false},{"emoji":"🥤","word":"lemonade","onList":false},{"emoji":"✨","word":"fairy lights","onList":false},{"emoji":"🪑","word":"garden chairs","onList":false},{"emoji":"🧺","word":"picnic rug","onList":false},{"emoji":"🎲","word":"party games","onList":false},{"emoji":"🎈","word":"balloons","onList":false},{"emoji":"🌻","word":"sunflowers","onList":false},{"emoji":"🍰","word":"cake","onList":false},{"emoji":"🎉","word":"party hats","onList":false}]},{"id":"baking-02","theme":"Rainy Day Baking","title":"Rainy day baking list","level":2,"items":[{"emoji":"🧈","word":"butter"},{"emoji":"🧤","word":"oven mitts"},{"emoji":"📖","word":"recipe book"},{"emoji":"🥄","word":"wooden spoon"},{"emoji":"🍫","word":"chocolate chips"},{"emoji":"👕","word":"apron"}],"shelf":[{"emoji":"🧈","word":"butter","onList":true},{"emoji":"🧤","word":"oven mitts","onList":true},{"emoji":"📖","word":"recipe book","onList":true},{"emoji":"🥄","word":"wooden spoon","onList":true},{"emoji":"🍫","word":"chocolate chips","onList":true},{"emoji":"👕","word":"apron","onList":true},{"emoji":"🌾","word":"flour","onList":false},{"emoji":"🥚","word":"eggs","onList":false},{"emoji":"🥣","word":"mixing bowl","onList":false},{"emoji":"🍪","word":"biscuit cutters","onList":false},{"emoji":"🍬","word":"sugar","onList":false},{"emoji":"🏺","word":"mixing jug","onList":false},{"emoji":"🍳","word":"frying pan","onList":false},{"emoji":"🍯","word":"honey","onList":false},{"emoji":"🧁","word":"cupcakes","onList":false},{"emoji":"🥛","word":"milk","onList":false}]},{"id":"picnic-03","theme":"Picnic","title":"Picnic list","level":3,"items":[{"emoji":"🍎","word":"red apples"},{"emoji":"🥪","word":"cheese sandwiches"},{"emoji":"🥤","word":"lemonade"},{"emoji":"🍪","word":"chocolate biscuits"},{"emoji":"🍇","word":"grapes"},{"emoji":"🥕","word":"carrots"},{"emoji":"🥛","word":"milk"},{"emoji":"🧺","word":"blanket"}],"shelf":[{"emoji":"🍎","word":"red apples","onList":true},{"emoji":"🥪","word":"cheese sandwiches","onList":true},{"emoji":"🥤","word":"lemonade","onList":true},{"emoji":"🍪","word":"chocolate biscuits","onList":true},{"emoji":"🍇","word":"grapes","onList":true},{"emoji":"🥕","word":"carrots","onList":true},{"emoji":"🥛","word":"milk","onList":true},{"emoji":"🧺","word":"blanket","onList":true},{"emoji":"🍏","word":"green apples","onList":false},{"emoji":"🥐","word":"ham rolls","onList":false},{"emoji":"🍊","word":"orange juice","onList":false},{"emoji":"🍓","word":"strawberries","onList":false},{"emoji":"🍌","word":"bananas","onList":false},{"emoji":"🧀","word":"cheese","onList":false},{"emoji":"💧","word":"water bottle","onList":false},{"emoji":"🍽️","word":"paper plates","onList":false},{"emoji":"🍿","word":"popcorn","onList":false},{"emoji":"🧁","word":"muffins","onList":false},{"emoji":"🍰","word":"cake","onList":false},{"emoji":"🎂","word":"birthday cake","onList":false}]},{"id":"birthday-03","theme":"Birthday Party","title":"Birthday party list","level":3,"items":[{"emoji":"🎂","word":"chocolate cake"},{"emoji":"🎈","word":"red balloons"},{"emoji":"🕯️","word":"candles"},{"emoji":"🎉","word":"party hats"},{"emoji":"🎁","word":"presents"},{"emoji":"🍬","word":"lollies"},{"emoji":"🍮","word":"jelly"},{"emoji":"🍦","word":"ice cream"}],"shelf":[{"emoji":"🎂","word":"chocolate cake","onList":true},{"emoji":"🎈","word":"red balloons","onList":true},{"emoji":"🕯️","word":"candles","onList":true},{"emoji":"🎉","word":"party hats","onList":true},{"emoji":"🎁","word":"presents","onList":true},{"emoji":"🍬","word":"lollies","onList":true},{"emoji":"🍮","word":"jelly","onList":true},{"emoji":"🍦","word":"ice cream","onList":true},{"emoji":"🍰","word":"strawberry cake","onList":false},{"emoji":"🧁","word":"cupcakes","onList":false},{"emoji":"🎇","word":"sparklers","onList":false},{"emoji":"🎭","word":"party masks","onList":false},{"emoji":"🛍️","word":"gift bags","onList":false},{"emoji":"🍫","word":"chocolate bar","onList":false},{"emoji":"🍨","word":"trifle","onList":false},{"emoji":"🎊","word":"party poppers","onList":false},{"emoji":"🎵","word":"music","onList":false},{"emoji":"🎶","word":"party songs","onList":false},{"emoji":"🧃","word":"juice","onList":false},{"emoji":"🍟","word":"chips","onList":false}]},{"id":"beach-03","theme":"Beach Day","title":"Beach day list","level":3,"items":[{"emoji":"🪣","word":"red bucket"},{"emoji":"🧴","word":"sunscreen"},{"emoji":"🩴","word":"thongs"},{"emoji":"🕶️","word":"sunglasses"},{"emoji":"🏰","word":"sandcastle"},{"emoji":"🏖️","word":"beach umbrella"},{"emoji":"🍉","word":"watermelon"},{"emoji":"🐚","word":"shell"}],"shelf":[{"emoji":"🪣","word":"red bucket","onList":true},{"emoji":"🧴","word":"sunscreen","onList":true},{"emoji":"🩴","word":"thongs","onList":true},{"emoji":"🕶️","word":"sunglasses","onList":true},{"emoji":"🏰","word":"sandcastle","onList":true},{"emoji":"🏖️","word":"beach umbrella","onList":true},{"emoji":"🍉","word":"watermelon","onList":true},{"emoji":"🐚","word":"shell","onList":true},{"emoji":"🥽","word":"swimming goggles","onList":false},{"emoji":"👒","word":"sun hat","onList":false},{"emoji":"🏐","word":"beach ball","onList":false},{"emoji":"🤿","word":"snorkel","onList":false},{"emoji":"🦀","word":"crab","onList":false},{"emoji":"🐟","word":"fish","onList":false},{"emoji":"🍦","word":"ice cream","onList":false},{"emoji":"🛟","word":"ring buoy","onList":false},{"emoji":"🪨","word":"rock pool","onList":false},{"emoji":"🌿","word":"seaweed","onList":false},{"emoji":"⭐","word":"starfish","onList":false},{"emoji":"⛺","word":"beach tent","onList":false}]},{"id":"sports-03","theme":"Sports Kit","title":"Sports kit list","level":3,"items":[{"emoji":"⚽","word":"football"},{"emoji":"👟","word":"football boots"},{"emoji":"🛡️","word":"shin pads"},{"emoji":"💧","word":"water bottle"},{"emoji":"🎒","word":"sports bag"},{"emoji":"🧢","word":"cap"},{"emoji":"🪢","word":"skipping rope"},{"emoji":"🏅","word":"medal"}],"shelf":[{"emoji":"⚽","word":"football","onList":true},{"emoji":"👟","word":"football boots","onList":true},{"emoji":"🛡️","word":"shin pads","onList":true},{"emoji":"💧","word":"water bottle","onList":true},{"emoji":"🎒","word":"sports bag","onList":true},{"emoji":"🧢","word":"cap","onList":true},{"emoji":"🪢","word":"skipping rope","onList":true},{"emoji":"🏅","word":"medal","onList":true},{"emoji":"🏉","word":"rugby ball","onList":false},{"emoji":"🏀","word":"basketball","onList":false},{"emoji":"🎾","word":"tennis ball","onList":false},{"emoji":"🥅","word":"goal net","onList":false},{"emoji":"🏆","word":"trophy","onList":false},{"emoji":"🏸","word":"racket","onList":false},{"emoji":"🧦","word":"socks","onList":false},{"emoji":"🧴","word":"sunscreen","onList":false},{"emoji":"🍱","word":"lunchbox","onList":false},{"emoji":"🎽","word":"sports shirt","onList":false},{"emoji":"🚩","word":"team flag","onList":false},{"emoji":"🧃","word":"sports drink","onList":false}]},{"id":"camping-03","theme":"Camping Trip","title":"Camping trip list","level":3,"items":[{"emoji":"⛺","word":"tent"},{"emoji":"🔦","word":"torch"},{"emoji":"🛏️","word":"sleeping bag"},{"emoji":"🍡","word":"marshmallow"},{"emoji":"🔥","word":"campfire"},{"emoji":"🎒","word":"backpack"},{"emoji":"🧭","word":"compass"},{"emoji":"🦟","word":"mozzie spray"}],"shelf":[{"emoji":"⛺","word":"tent","onList":true},{"emoji":"🔦","word":"torch","onList":true},{"emoji":"🛏️","word":"sleeping bag","onList":true},{"emoji":"🍡","word":"marshmallow","onList":true},{"emoji":"🔥","word":"campfire","onList":true},{"emoji":"🎒","word":"backpack","onList":true},{"emoji":"🧭","word":"compass","onList":true},{"emoji":"🦟","word":"mozzie spray","onList":true},{"emoji":"🏮","word":"lantern","onList":false},{"emoji":"🕯️","word":"candle","onList":false},{"emoji":"🥫","word":"baked beans","onList":false},{"emoji":"🥾","word":"hiking boots","onList":false},{"emoji":"🔭","word":"binoculars","onList":false},{"emoji":"🧊","word":"esky","onList":false},{"emoji":"🎣","word":"fishing rod","onList":false},{"emoji":"🗺️","word":"map","onList":false},{"emoji":"💧","word":"water bottle","onList":false},{"emoji":"🥜","word":"trail mix","onList":false},{"emoji":"🪢","word":"climbing rope","onList":false},{"emoji":"🪑","word":"camp chair","onList":false}]},{"id":"lunch-03","theme":"School Lunch","title":"School lunch list","level":3,"items":[{"emoji":"🌯","word":"wrap"},{"emoji":"🍎","word":"apple"},{"emoji":"🧃","word":"juice box"},{"emoji":"🍌","word":"banana"},{"emoji":"🍘","word":"crackers"},{"emoji":"🧀","word":"cheese stick"},{"emoji":"🍿","word":"popcorn"},{"emoji":"🥕","word":"carrot sticks"}],"shelf":[{"emoji":"🌯","word":"wrap","onList":true},{"emoji":"🍎","word":"apple","onList":true},{"emoji":"🧃","word":"juice box","onList":true},{"emoji":"🍌","word":"banana","onList":true},{"emoji":"🍘","word":"crackers","onList":true},{"emoji":"🧀","word":"cheese stick","onList":true},{"emoji":"🍿","word":"popcorn","onList":true},{"emoji":"🥕","word":"carrot sticks","onList":true},{"emoji":"🍏","word":"green apple","onList":false},{"emoji":"🥙","word":"flatbread","onList":false},{"emoji":"🍊","word":"orange juice","onList":false},{"emoji":"🥛","word":"milk","onList":false},{"emoji":"🥪","word":"sandwich","onList":false},{"emoji":"🍇","word":"grapes","onList":false},{"emoji":"🍑","word":"peach","onList":false},{"emoji":"🍓","word":"strawberries","onList":false},{"emoji":"🧁","word":"muffin","onList":false},{"emoji":"🍪","word":"biscuits","onList":false},{"emoji":"🥒","word":"cucumber sticks","onList":false},{"emoji":"🍫","word":"muesli bar","onList":false}]},{"id":"garden-03","theme":"Garden Party","title":"Garden party list","level":3,"items":[{"emoji":"🧁","word":"cupcakes"},{"emoji":"🥤","word":"lemonade"},{"emoji":"✨","word":"fairy lights"},{"emoji":"🪑","word":"garden chairs"},{"emoji":"🫖","word":"teapot"},{"emoji":"🥧","word":"jam tarts"},{"emoji":"📻","word":"radio"},{"emoji":"🍉","word":"fruit platter"}],"shelf":[{"emoji":"🧁","word":"cupcakes","onList":true},{"emoji":"🥤","word":"lemonade","onList":true},{"emoji":"✨","word":"fairy lights","onList":true},{"emoji":"🪑","word":"garden chairs","onList":true},{"emoji":"🫖","word":"teapot","onList":true},{"emoji":"🥧","word":"jam tarts","onList":true},{"emoji":"📻","word":"radio","onList":true},{"emoji":"🍉","word":"fruit platter","onList":true},{"emoji":"🍊","word":"orange squash","onList":false},{"emoji":"🏮","word":"lanterns","onList":false},{"emoji":"🕯️","word":"candles","onList":false},{"emoji":"🧺","word":"picnic rug","onList":false},{"emoji":"🍦","word":"ice cream","onList":false},{"emoji":"🍽️","word":"paper plates","onList":false},{"emoji":"🎲","word":"party games","onList":false},{"emoji":"🎈","word":"balloons","onList":false},{"emoji":"🌻","word":"sunflowers","onList":false},{"emoji":"🍰","word":"cake","onList":false},{"emoji":"🎵","word":"music","onList":false},{"emoji":"🪴","word":"potted plants","onList":false}]},{"id":"baking-03","theme":"Rainy Day Baking","title":"Rainy day baking list","level":3,"items":[{"emoji":"🌾","word":"flour"},{"emoji":"🥚","word":"eggs"},{"emoji":"🥣","word":"mixing bowl"},{"emoji":"🍪","word":"biscuit cutters"},{"emoji":"🧈","word":"butter"},{"emoji":"🧤","word":"oven mitts"},{"emoji":"📖","word":"recipe book"},{"emoji":"🍫","word":"chocolate chips"}],"shelf":[{"emoji":"🌾","word":"flour","onList":true},{"emoji":"🥚","word":"eggs","onList":true},{"emoji":"🥣","word":"mixing bowl","onList":true},{"emoji":"🍪","word":"biscuit cutters","onList":true},{"emoji":"🧈","word":"butter","onList":true},{"emoji":"🧤","word":"oven mitts","onList":true},{"emoji":"📖","word":"recipe book","onList":true},{"emoji":"🍫","word":"chocolate chips","onList":true},{"emoji":"🍳","word":"fried eggs","onList":false},{"emoji":"🍬","word":"sugar","onList":false},{"emoji":"🏺","word":"mixing jug","onList":false},{"emoji":"🥄","word":"wooden spoon","onList":false},{"emoji":"👕","word":"apron","onList":false},{"emoji":"🍯","word":"honey","onList":false},{"emoji":"🧁","word":"cupcakes","onList":false},{"emoji":"🥛","word":"milk","onList":false},{"emoji":"🥧","word":"pie dish","onList":false},{"emoji":"🍞","word":"bread","onList":false},{"emoji":"🍓","word":"strawberry jam","onList":false},{"emoji":"☕","word":"hot chocolate","onList":false}]}];
 const TALK_PROMPTS = [
   "which one will be hardest to remember?",
   "is there a trick to remember these together?",
   "which two go together?",
-  "picture them all in the basket - what do you see?"
+  "picture them all in the basket - what do you see?",
+  "say them back in a silly order - can you still find them?",
+  "which one is the odd one out?",
+  "make up a little story that holds them all.",
+  "what would you pack first, and why?"
 ];
-const GAME_SIZE = 8; /* Day 2: the full 8-list game. The pool holds 8 Level 1 lists. */
+const GAME_SIZE = 8; /* Day 3: the full 8-list game at every level - 8 lists per level in the pool. */
+const LEVELS = [
+  { level: 1, name: "Market Helper", note: "4 things on each list, 12 tiles on the shelf." },
+  { level: 2, name: "Market Regular", note: "6 things on each list, 16 tiles on the shelf." },
+  { level: 3, name: "Market Pro", note: "8 things on each list, 20 tiles on the shelf." }
+];
+const UNLOCK_CLEAN = 6; /* a qualifying game: at least 6 of 8 lists clean */
+const UNLOCK_GAMES = 2; /* two qualifying games at a level open the next one */
 
 const $ = (id) => document.getElementById(id);
 function escapeHtml(s){
@@ -357,6 +414,9 @@ const state = {
   bestList: 0,
   basket: [],       /* unique list ids shopped, persisted */
   games: [],        /* {level, clean, total} recent games, for the Day 3 unlock rule */
+  mode: "solo",     /* solo | reader (Reader and Shopper) | together (Shop Together) */
+  turn: 1,          /* Shop Together: which player taps next (1 or 2) */
+  lastPrompt: -1,   /* talk-prompt rotation: never the same prompt twice running */
   gameLists: [],
   listIndex: 0,
   list: null,
@@ -366,8 +426,25 @@ const state = {
   cleanLists: 0,
   longestClean: 0,
   newBest: false,
+  justUnlocked: 0,  /* level opened by the game just finished, 0 if none */
   gotItDone: false
 };
+
+/* Roles in Reader and Shopper mode, swapping every list: list 0 is read by
+   Player 1 and shopped by Player 2, list 1 the other way round, and so on. */
+function readerOf(){ return (state.listIndex % 2 === 0) ? 1 : 2; }
+function shopperOf(){ return (state.listIndex % 2 === 0) ? 2 : 1; }
+function nextReaderOf(){ return ((state.listIndex + 1) % 2 === 0) ? 1 : 2; }
+function nextShopperOf(){ return ((state.listIndex + 1) % 2 === 0) ? 2 : 1; }
+/* A game at this level counts toward the unlock when it is a full game
+   (8 lists) with at least 6 of them clean. */
+function isQualifying(g){ return g.total >= GAME_SIZE && g.clean >= UNLOCK_CLEAN; }
+/* How many of the last two games at this level qualify. The unlock looks
+   at the last two games at the level, never at a lifetime total. */
+function qualifyingAt(level){
+  const atLevel = state.games.filter((g) => g.level === level).slice(-UNLOCK_GAMES);
+  return atLevel.filter(isQualifying).length;
+}
 
 function loadPersisted(){
   try{
@@ -397,10 +474,37 @@ function renderHome(){
   $("best-stat").innerHTML = state.bestList > 0
     ? "Best list ever: <b>" + state.bestList + " items</b> - the longest list you have shopped clean."
     : "Best list ever: <b>no clean lists yet</b> - your longest clean list will show here.";
+  /* Level buttons are rendered from the unlock state, so a lock never
+     lingers after its level opens and an opened level stays open. */
+  $("home-levels").innerHTML = LEVELS.map((lv) => {
+    const locked = lv.level > state.unlockedLevel;
+    const current = lv.level === state.level;
+    return "<button class=\"level-btn" + (current ? " current" : "") + "\" data-level=\"" + lv.level + "\"" + (locked ? " disabled" : "") + ">" +
+      "<span class=\"lv-name\">Level " + lv.level + " - " + lv.name + (locked ? " 🔒" : "") + "</span><br>" +
+      "<span class=\"lv-note\">" + lv.note + "</span></button>";
+  }).join("");
   document.querySelectorAll("#home-levels .level-btn").forEach((b) => {
-    const lv = parseInt(b.dataset.level, 10);
-    b.classList.toggle("current", lv === state.level);
-    b.disabled = lv > state.unlockedLevel;
+    b.addEventListener("click", () => {
+      const lv = parseInt(b.dataset.level, 10);
+      if (lv <= state.unlockedLevel) state.level = lv;
+      renderHome();
+    });
+  });
+  /* Plain-words progress toward the next level, when one is still locked.
+     It counts qualifying games only - a game that falls short changes
+     nothing, and the level simply stays put. */
+  const next = state.unlockedLevel < 3 ? state.unlockedLevel + 1 : 0;
+  if (next) {
+    const have = qualifyingAt(state.unlockedLevel);
+    $("unlock-progress").hidden = false;
+    $("unlock-progress").textContent = have === 0
+      ? "Level " + next + " opens after 2 games at Level " + state.unlockedLevel + " with 6 of 8 lists clean."
+      : "Level " + next + ": " + have + " of 2 qualifying games at Level " + state.unlockedLevel + " - one more opens it.";
+  } else {
+    $("unlock-progress").hidden = true;
+  }
+  document.querySelectorAll("#home-modes .mode-btn").forEach((b) => {
+    b.classList.toggle("current", b.dataset.mode === state.mode);
   });
   show("home");
 }
@@ -412,7 +516,20 @@ function startGame(){
   state.cleanLists = 0;
   state.longestClean = 0;
   state.newBest = false;
+  state.justUnlocked = 0;
+  state.turn = 1; /* Shop Together always starts with Player 1 */
   renderListCard();
+}
+
+function pickTalkPrompt(){
+  /* Rotation, not a repeat: draw at random from the eight prompts and
+     never show the same prompt twice running. */
+  let i = Math.floor(Math.random() * TALK_PROMPTS.length);
+  if (TALK_PROMPTS.length > 1) {
+    while (i === state.lastPrompt) i = Math.floor(Math.random() * TALK_PROMPTS.length);
+  }
+  state.lastPrompt = i;
+  return TALK_PROMPTS[i];
 }
 
 function renderListCard(){
@@ -422,12 +539,24 @@ function renderListCard(){
   state.triedWrong = new Set();
   state.gotItDone = false;
   $("list-eyebrow").textContent = "List " + (state.listIndex + 1) + " of " + state.gameLists.length;
+  /* Together modes name who does what on this list, in plain words. */
+  const ml = $("list-modeline");
+  if (state.mode === "reader") {
+    ml.hidden = false;
+    ml.innerHTML = "<b>Reader: Player " + readerOf() + "</b> - read this list aloud, slowly. <b>Shopper: Player " + shopperOf() + "</b> - listen, then tap when you are ready.";
+  } else if (state.mode === "together") {
+    ml.hidden = false;
+    ml.innerHTML = "<b>Shop Together</b> - read this list aloud together. Talk it out - who goes first? Take turns tapping.";
+  } else {
+    ml.hidden = true;
+    ml.innerHTML = "";
+  }
   $("list-title").textContent = list.title;
   $("list-count").textContent = list.items.length + " things to remember";
   $("list-items").innerHTML = list.items.map((it) =>
     "<div class=\"list-row\"><span class=\"em\">" + escapeHtml(it.emoji) + "</span><span>" + escapeHtml(it.word) + "</span></div>"
   ).join("");
-  $("list-talk").textContent = TALK_PROMPTS[state.listIndex % TALK_PROMPTS.length];
+  $("list-talk").textContent = pickTalkPrompt();
   $("gotit-btn").disabled = false;
   show("list");
 }
@@ -437,12 +566,38 @@ function gotIt(){
   state.gotItDone = true;
   $("gotit-btn").disabled = true;
   state.shelfOrder = shuffle(state.list.shelf);
+  if (state.mode === "reader") {
+    /* The Reader's screen ends here. The shelf appears only after the
+       Shopper's tap on the hand-over screen, so the Reader never taps. */
+    $("handover-eyebrow").textContent = "List " + (state.listIndex + 1) + " of " + state.gameLists.length;
+    $("handover-text").textContent = "Pass the device to the Shopper. Player " + shopperOf() + ", this one is yours to shop.";
+    show("handover");
+    return;
+  }
   renderShelf();
 }
 
 function renderShelf(){
   const list = state.list;
   $("shelf-eyebrow").textContent = "List " + (state.listIndex + 1) + " of " + state.gameLists.length;
+  const ml = $("shelf-modeline");
+  const tl = $("shelf-turn");
+  if (state.mode === "reader") {
+    ml.hidden = false;
+    ml.innerHTML = "<b>Shopper: Player " + shopperOf() + "</b> - find those things. Reader, hands off the tapping!";
+    tl.hidden = true;
+    tl.textContent = "";
+  } else if (state.mode === "together") {
+    ml.hidden = true;
+    ml.innerHTML = "";
+    tl.hidden = false;
+    tl.textContent = "Player " + state.turn + ", your turn to tap.";
+  } else {
+    ml.hidden = true;
+    ml.innerHTML = "";
+    tl.hidden = true;
+    tl.textContent = "";
+  }
   $("shelf-count").textContent = "You need " + list.items.length + " things.";
   /* The hint sits in the chip row, so the bar is never tall and empty;
      the first pick landing swaps it for a real chip. */
@@ -476,6 +631,12 @@ function tapTile(tile){
     $("basket-chips").appendChild(chip);
     const left = state.list.items.length - state.picked.size;
     $("shelf-count").textContent = left === 0 ? "All found - lovely shopping!" : left + " to go";
+    if (state.mode === "together" && left > 0) {
+      /* Shop Together: a landed pick passes the turn to the other player.
+         A wrong pick belongs to the pair, so it never moves the turn. */
+      state.turn = state.turn === 1 ? 2 : 1;
+      $("shelf-turn").textContent = "Player " + state.turn + ", your turn to tap.";
+    }
     if (left === 0){
       setTimeout(finishList, 650); /* let the last hop land before the reveal */
     }
@@ -515,6 +676,19 @@ function finishList(){
   $("reveal-note").textContent = clean
     ? "You remembered the whole set. Lovely shopping."
     : "The list is back beside your basket, so you can see what you remembered.";
+  /* Together modes: the reveal says who does what next. Roles swap every
+     list in Reader and Shopper, so the next shopper is named by name. */
+  const sw = $("reveal-swap");
+  if (state.mode === "reader" && state.listIndex + 1 < state.gameLists.length) {
+    sw.hidden = false;
+    sw.textContent = "Your turn to shop next list, Player " + nextShopperOf() + " - Player " + nextReaderOf() + " reads it aloud.";
+  } else if (state.mode === "together") {
+    sw.hidden = false;
+    sw.textContent = "Read the next list aloud together - then take turns tapping again.";
+  } else {
+    sw.hidden = true;
+    sw.textContent = "";
+  }
   savePersisted();
   show("reveal");
 }
@@ -530,8 +704,28 @@ function renderEnd(){
   const clean = state.cleanLists;
   state.games.push({ level: state.level, clean: clean, total: total });
   if (state.games.length > 10) state.games = state.games.slice(-10);
+  /* The unlock rule: the last two games at the level played both qualify
+     (a full game, 6 of 8 lists clean). One qualifying game opens nothing;
+     a game that falls short changes nothing. Levels never drop. */
+  state.justUnlocked = 0;
+  if (state.level < 3 && state.unlockedLevel === state.level) {
+    const atLevel = state.games.filter((g) => g.level === state.level).slice(-UNLOCK_GAMES);
+    if (atLevel.length === UNLOCK_GAMES && atLevel.every(isQualifying)) {
+      state.unlockedLevel = state.level + 1;
+      state.justUnlocked = state.unlockedLevel;
+    }
+  }
   savePersisted();
   $("end-title").textContent = "You shopped " + total + " lists - " + clean + " of them clean!";
+  const unlockEl = $("end-unlock");
+  if (state.justUnlocked) {
+    const lv = LEVELS[state.justUnlocked - 1];
+    unlockEl.hidden = false;
+    unlockEl.innerHTML = "Level " + lv.level + " is open! <b>" + lv.name + "</b> is waiting - " + lv.note;
+  } else {
+    unlockEl.hidden = true;
+    unlockEl.innerHTML = "";
+  }
   $("end-longest").innerHTML = state.longestClean > 0
     ? "Longest clean list this game: <b>" + state.longestClean + " items</b>."
     : "No clean lists this game - every list still got shopped.";
@@ -591,6 +785,7 @@ function resetProgress(){
   state.basket = [];
   state.games = [];
   state.level = 1;
+  state.justUnlocked = 0;
   renderHome();
 }
 
@@ -602,14 +797,15 @@ $("howto-btn").addEventListener("click", () => show("howto"));
 $("howto-back-btn").addEventListener("click", renderHome);
 $("gotit-btn").addEventListener("click", gotIt);
 $("list-home-btn").addEventListener("click", renderHome);
+$("handover-btn").addEventListener("click", renderShelf);
+$("handover-home-btn").addEventListener("click", renderHome);
 $("next-list-btn").addEventListener("click", nextList);
 $("end-again-btn").addEventListener("click", startGame);
 $("end-home-btn").addEventListener("click", renderHome);
 $("reset-btn").addEventListener("click", resetProgress);
-document.querySelectorAll("#home-levels .level-btn").forEach((b) => {
+document.querySelectorAll("#home-modes .mode-btn").forEach((b) => {
   b.addEventListener("click", () => {
-    const lv = parseInt(b.dataset.level, 10);
-    if (lv <= state.unlockedLevel) state.level = lv;
+    state.mode = b.dataset.mode;
     renderHome();
   });
 });
@@ -621,7 +817,7 @@ renderHome();
 
 /* Debug handle for the developer/tester harness. */
 window.__lk = {
-  version: "day2",
+  version: "day3",
   get screen() { return state.screen; },
   get level() { return state.level; },
   get unlockedLevel() { return state.unlockedLevel; },
@@ -631,6 +827,7 @@ window.__lk = {
   get themes() { return [...new Set(POOL.map((l) => l.theme))]; },
   get listId() { return state.list ? state.list.id : null; },
   get listIndex() { return state.listIndex; },
+  get listSize() { return state.list ? state.list.items.length : 0; },
   get pickedCount() { return state.picked.size; },
   get toGo() { return state.list ? state.list.items.length - state.picked.size : 0; },
   get wrongPicks() { return state.triedWrong.size; },
@@ -638,7 +835,16 @@ window.__lk = {
   get longestClean() { return state.longestClean; },
   get gameSize() { return state.gameLists.length; },
   get gameListIds() { return state.gameLists.map((l) => l.id); },
+  get mode() { return state.mode; },
+  get turn() { return state.turn; },
+  get reader() { return readerOf(); },
+  get shopper() { return shopperOf(); },
+  get talkPrompt() { return document.getElementById("list-talk").textContent; },
+  get justUnlocked() { return state.justUnlocked; },
+  get games() { return state.games.map((g) => g.level + ":" + g.clean + "/" + g.total); },
+  qualifyingAt: (level) => qualifyingAt(level),
   pool: POOL.length,
+  poolByLevel: (level) => POOL.filter((l) => l.level === level).length,
   levels: [...new Set(POOL.map((l) => l.level))].sort(),
   start: () => startGame(),
   gotIt: () => gotIt(),
