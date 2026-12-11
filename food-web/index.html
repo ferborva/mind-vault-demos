@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Food Web - One change. Three guesses.</title>
 <style>
-  /* Food Web - Day 1. Visual identity: a calm pond at dusk. NOT the Six
+  /* Food Web - Day 2. Visual identity: a calm pond at dusk. NOT the Six
      Moves punk style: no hot pink, no hot orange, no chunky black borders,
      no hard offset shadows, no stickers, no jitter, no shouty poster type.
      Palette (section 6, use only these): Deep Pond Teal #14524F, Shallow
      Water #2E7D74, Duckweed Green #7FB069, Algae Lime #B7E4A8, Sunlit
      Shallow #EAF6EC, Minnow Silver #D9E8E4, Heron White #F7FBF8,
-     Reed Clay #C97B4A (sparingly: heron beak and the Day 2
-     "See what happened" button only - absent on Day 1 by design).
+     Reed Clay #C97B4A (sparingly: the "See what happened" button
+     only, per section 6).
      Type floor: no text under 14px. Motion: drift, float, bob and fade
      only - nothing snaps, shakes, flashes, jumps or spins. */
   :root{
@@ -73,6 +73,9 @@
     .btn-ghost:hover{background:rgba(247,251,248,.12)}
     .btn-quiet:hover{background:rgba(217,232,228,.12)}
     .sp:hover .disc{filter:brightness(1.08)}
+    .pred-btn:hover{background:rgba(183,228,168,.35)}
+    .btn-see:hover:not(:disabled){filter:brightness(1.08)}
+    .btn-next:hover{background:var(--lime); border-color:var(--lime)}
   }
   .panel{
     background:var(--sunlit); color:var(--pond); border-radius:16px;
@@ -95,7 +98,7 @@
   .level-card.locked{opacity:.75}
   .level-card .best{color:var(--pond); font-weight:700}
   .web{
-    position:relative; height:560px; overflow:hidden;
+    position:relative; height:580px; overflow:hidden;
     background:linear-gradient(180deg, var(--shallow) 0%, var(--pond) 100%);
     border:1px solid rgba(247,251,248,.28); border-radius:20px;
   }
@@ -123,13 +126,59 @@
     box-shadow:0 2px 10px rgba(0,0,0,.20);
   }
   .sp .nm{
-    display:block; width:132px; margin:6px 0 0; text-align:center;
+    display:block; width:112px; margin:6px 0 0; text-align:center;
     position:relative; left:50%; transform:translateX(-50%);
     font-size:14px; font-weight:700; line-height:1.25;
     color:var(--heron); text-shadow:0 1px 3px rgba(0,0,0,.40);
   }
   .sp.sel .disc{outline:3px solid var(--lime); outline-offset:2px}
   @keyframes bob{0%,100%{margin-top:0} 50%{margin-top:-5px}}
+  .sp .disc{transition:transform 2.8s ease, filter 2.8s ease}
+  .sp.asked .disc{outline:4px solid var(--lime); outline-offset:3px}
+  .sp.reveal-up .disc{transform:scale(1.16); filter:brightness(1.18)}
+  .sp.reveal-down .disc{transform:scale(.82); filter:brightness(.72)}
+  .sp.reveal-same{animation:calmBob 1.5s ease-in-out 2}
+  @keyframes calmBob{0%,100%{margin-top:0} 50%{margin-top:-7px}}
+  .web svg.arrows path.pulse{stroke:var(--lime); stroke-width:5; animation:arrowPulse 1.5s ease-in-out 2}
+  @keyframes arrowPulse{0%,100%{stroke-opacity:.55} 50%{stroke-opacity:1}}
+  .change-card{
+    background:var(--sunlit); color:var(--pond); border-radius:16px;
+    padding:18px; margin:0 0 14px; animation:fadeIn .6s ease both;
+  }
+  .change-card .eyebrow{color:var(--shallow)}
+  .change-card p.change-text{margin:0; font-size:21px; font-weight:700; line-height:1.4}
+  .pred-panel{
+    background:var(--shallow); border-radius:16px; padding:16px; margin:14px 0 0;
+  }
+  .pred-panel h3{margin:0 0 4px}
+  .pred-panel .pred-q{margin:0 0 12px; font-size:15px; color:var(--silver)}
+  .pred-row{display:flex; gap:8px}
+  .pred-btn{
+    flex:1; min-height:52px; padding:10px 6px; font-size:16px;
+    background:transparent; color:var(--heron);
+    border:2px solid var(--silver); border-radius:14px;
+  }
+  .pred-btn[aria-pressed="true"]{
+    background:var(--duckweed); border-color:var(--lime); color:var(--pond);
+  }
+  .pred-btn:disabled{opacity:.75; cursor:default}
+  .explain{margin:12px 0 0; font-size:16px; line-height:1.55}
+  .explain .verdict{display:block; font-weight:700; color:var(--lime); margin:0 0 2px}
+  .btn-see{
+    display:block; width:100%; background:var(--clay); color:var(--heron);
+    border:2px solid var(--clay); margin:16px 0 0; min-height:56px; font-size:18px;
+  }
+  .btn-see:disabled{background:var(--silver); border-color:var(--silver); color:var(--pond); opacity:.65; cursor:default}
+  .btn-next{
+    display:block; width:100%; background:var(--duckweed); color:var(--pond);
+    border:2px solid var(--duckweed); margin:16px 0 0; min-height:56px; font-size:18px;
+  }
+  .done-panel{
+    background:var(--sunlit); color:var(--pond); border-radius:16px;
+    padding:20px 18px; margin:14px 0 0;
+  }
+  .done-panel h3{color:var(--pond)}
+  .done-panel p{margin:0; font-size:17px}
   .legend{font-size:14px; color:var(--silver); margin:12px 2px 0; line-height:1.5}
   .blurb{
     background:var(--sunlit); color:var(--pond); border-radius:14px;
@@ -139,13 +188,18 @@
   @media (max-width:480px){
     .wrap{padding:20px 14px 56px}
     h1{font-size:32px}
-    .web{height:520px}
+    .web{height:560px}
+    .sp .nm{width:96px}
     .sp{width:96px}
     .sp .disc{width:72px; height:72px; font-size:34px}
   }
   @media (prefers-reduced-motion:reduce){
     .screen.active{animation:none}
     .sp{animation:none}
+    .sp .disc{transition:none}
+    .sp.reveal-same{animation:none}
+    .web svg.arrows path.pulse{animation:none}
+    .change-card{animation:none}
     .bubble{animation:none; display:none}
   }
 </style>
@@ -189,24 +243,40 @@
 
   <section class="screen" id="screen-web" aria-label="The pond">
     <h2>The pond</h2>
+    <div class="change-card" id="change-card">
+      <p class="eyebrow" id="change-count">Change 1 of 6</p>
+      <p class="change-text" id="change-text"></p>
+    </div>
     <div class="web" id="web">
       <svg class="arrows" id="arrows" aria-hidden="true"></svg>
     </div>
-    <p class="legend">Arrows point from food to eater. Tap a creature to meet it.</p>
-    <p class="blurb" id="blurb">Tap a creature in the pond to meet it. The pond is ready - the first change arrives soon.</p>
+    <p class="legend">Arrows point from food to eater. The glowing creatures are the ones to guess about. Tap any creature to meet it.</p>
+    <div id="pred-panels"></div>
+    <button class="btn-see" id="btn-see" type="button" disabled>See what happened</button>
+    <button class="btn-next" id="btn-next" type="button" hidden>Next change</button>
+    <div class="done-panel" id="done-panel" hidden>
+      <h3>That is the end of this game</h3>
+      <p>Six changes, and the pond answered every one. Play again for a fresh set of changes.</p>
+    </div>
+    <button class="btn-play" id="btn-again" type="button" hidden>Play again</button>
+    <p class="blurb" id="blurb">Tap a creature in the pond to meet it.</p>
     <button class="btn-quiet" id="btn-web-back" type="button">Back home</button>
   </section>
 
 </div>
 <script>
 "use strict";
-/* Food Web - Day 1 (issue #65). Home, How to play, and the pond web
-   diagram. No game logic yet: no change card, no predictions, no
-   reveal, no scoring, no persistence. The web is the whole game board,
-   drawn from the pond data below, alive and readable on desktop and
-   phone. */
-var POND = {"species":[{"band":1,"blurb":"Tiny green plants floating in the water.","eats":[],"emoji":"🌱","id":"algae","left":32,"name":"Algae","top":88},{"band":1,"blurb":"Leafy weed rooted on the pond floor.","eats":[],"emoji":"🌿","id":"pondweed","left":68,"name":"Pondweed","top":88},{"band":2,"blurb":"Glides along eating algae.","eats":["algae"],"emoji":"🐌","id":"snail","left":18,"name":"Snail","top":60},{"band":2,"blurb":"A baby frog, still with its tail. Eats algae and pondweed.","eats":["algae","pondweed"],"emoji":"🐸","id":"tadpole","left":50,"name":"Tadpole","top":60},{"band":3,"blurb":"A small silver fish. Eats snails and tadpoles.","eats":["snail","tadpole"],"emoji":"🐟","id":"minnow","left":32,"name":"Minnow","top":33},{"band":3,"blurb":"Lives underwater and hunts tadpoles and minnows. One day it will grow wings.","eats":["tadpole","minnow"],"emoji":"🪰","id":"dragonfly","left":68,"name":"Dragonfly nymph","top":33},{"band":4,"blurb":"Stands tall and still, then strikes. Eats minnows and dragonfly nymphs.","eats":["minnow","dragonfly"],"emoji":"🦢","id":"heron","left":50,"name":"Heron","top":10}],"version":"day1"};
-var VERSION = "day1";
+/* Food Web - Day 2 (issue #65). Home, How to play, the pond web, and
+   one full game: six changes drawn from P01 to P12 with no repeats,
+   Level 1 asks the first two predictions of each change (nearest the
+   change first), lock in with "See what happened", then the reveal.
+   Scoring, unlocks, persistence and the Talk it out display are Day 3;
+   the talk prompt is carried in the data, ready for that day. */
+var POND = {"species":[{"band":1,"blurb":"Tiny green plants floating in the water.","eats":[],"emoji":"🌱","id":"algae","left":32,"name":"Algae","top":84},{"band":1,"blurb":"Leafy weed rooted on the pond floor.","eats":[],"emoji":"🌿","id":"pondweed","left":68,"name":"Pondweed","top":84},{"band":2,"blurb":"Glides along eating algae.","eats":["algae"],"emoji":"🐌","id":"snail","left":18,"name":"Snail","top":58},{"band":2,"blurb":"A baby frog, still with its tail. Eats algae and pondweed.","eats":["algae","pondweed"],"emoji":"🐸","id":"tadpole","left":50,"name":"Tadpole","top":58},{"band":3,"blurb":"A small silver fish. Eats snails and tadpoles.","eats":["snail","tadpole"],"emoji":"🐟","id":"minnow","left":32,"name":"Minnow","top":32},{"band":3,"blurb":"Lives underwater and hunts tadpoles and minnows. One day it will grow wings.","eats":["tadpole","minnow"],"emoji":"🪰","id":"dragonfly","left":68,"name":"Dragonfly nymph","top":32},{"band":4,"blurb":"Stands tall and still, then strikes. Eats minnows and dragonfly nymphs.","eats":["minnow","dragonfly"],"emoji":"🦢","id":"heron","left":50,"name":"Heron","top":9}],"version":"day2"};
+var CHANGES = [{"id":"P01","level":1,"web":"pond","change":"All the herons fly away for winter.","talk":"Talk it out: who does the heron eat? What happens to them now?","predictions":[{"species":"minnow","answer":"up","why":"With no herons hunting, more minnows survive."},{"species":"dragonfly","answer":"up","why":"Fewer herons means more nymphs survive too."},{"species":"snail","answer":"down","why":"More minnows eat more snails."}]},{"id":"P02","level":1,"web":"pond","change":"A hot summer makes the algae bloom.","talk":"Talk it out: who eats the algae? Who eats them?","predictions":[{"species":"snail","answer":"up","why":"More algae means more food for snails."},{"species":"tadpole","answer":"up","why":"More algae means more food for tadpoles too."},{"species":"minnow","answer":"up","why":"More snails and tadpoles means more food for minnows."}]},{"id":"P03","level":1,"web":"pond","change":"A cold snap kills most of the pondweed.","talk":"Talk it out: who eats pondweed, and who eats them?","predictions":[{"species":"tadpole","answer":"down","why":"Less pondweed means less food for tadpoles."},{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"dragonfly","answer":"down","why":"Fewer tadpoles and minnows means less food for nymphs."}]},{"id":"P04","level":1,"web":"pond","change":"Lots of new minnows arrive from upstream.","talk":"Talk it out: what do minnows eat? Who eats minnows?","predictions":[{"species":"snail","answer":"down","why":"More minnows eat more snails."},{"species":"tadpole","answer":"down","why":"More minnows eat more tadpoles too."},{"species":"dragonfly","answer":"up","why":"More minnows means more food for nymphs."}]},{"id":"P05","level":1,"web":"pond","change":"Dragonfly nymphs hatch into dragonflies and leave the pond.","talk":"Talk it out: what did the nymphs eat? Who ate the nymphs?","predictions":[{"species":"tadpole","answer":"up","why":"With no nymphs hunting, more tadpoles survive."},{"species":"minnow","answer":"up","why":"With no nymphs hunting, more minnows survive too."},{"species":"heron","answer":"same","why":"More minnows to eat, but no nymphs at all, so it roughly balances out."}]},{"id":"P06","level":1,"web":"pond","change":"The pond dries out a little and the algae shrinks back.","talk":"Talk it out: who eats the algae? Follow it up the web.","predictions":[{"species":"snail","answer":"down","why":"Less algae means less food for snails."},{"species":"tadpole","answer":"down","why":"Less algae means less food for tadpoles too."},{"species":"minnow","answer":"down","why":"Fewer snails and tadpoles means less food for minnows."}]},{"id":"P07","level":1,"web":"pond","change":"Rain washes in extra nutrients and the pondweed grows thick.","talk":"Talk it out: who eats pondweed? Follow it up the web.","predictions":[{"species":"tadpole","answer":"up","why":"More pondweed means more food for tadpoles."},{"species":"minnow","answer":"up","why":"More tadpoles means more food for minnows."},{"species":"heron","answer":"up","why":"More minnows means more food for herons."}]},{"id":"P08","level":1,"web":"pond","change":"A heron family moves in and stays all summer.","talk":"Talk it out: who does the heron eat? Who eats them?","predictions":[{"species":"minnow","answer":"down","why":"More herons eat more minnows."},{"species":"dragonfly","answer":"down","why":"More herons eat more nymphs too."},{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."}]},{"id":"P09","level":1,"web":"pond","change":"The tadpoles grow legs and hop away as young frogs.","talk":"Talk it out: who eats tadpoles? Who eats them?","predictions":[{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"dragonfly","answer":"down","why":"Fewer tadpoles and minnows means less food for nymphs."},{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."}]},{"id":"P10","level":1,"web":"pond","change":"Snails have a bumper breeding season.","talk":"Talk it out: what do snails eat? Who eats snails?","predictions":[{"species":"minnow","answer":"up","why":"More snails means more food for minnows."},{"species":"algae","answer":"down","why":"More snails eat more algae."},{"species":"dragonfly","answer":"up","why":"More minnows means more food for nymphs."}]},{"id":"P11","level":1,"web":"pond","change":"Shade from a fallen tree cools the pond and the algae fades.","talk":"Talk it out: who eats the algae? Follow it all the way up.","predictions":[{"species":"tadpole","answer":"down","why":"Less algae means less food for tadpoles."},{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"heron","answer":"down","why":"Fewer minnows means less food for herons."}]},{"id":"P12","level":1,"web":"pond","change":"A visiting heron eats half the minnows.","talk":"Talk it out: what do minnows eat? Who eats minnows?","predictions":[{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."},{"species":"tadpole","answer":"up","why":"Fewer minnows eat fewer tadpoles too."},{"species":"dragonfly","answer":"down","why":"Fewer minnows means less food for nymphs."}]}];
+var VERSION = "day2";
+var ASK_PER_CHANGE = 2;
+var CHANGES_PER_GAME = 6;
 
 function show(id){
   document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
@@ -278,7 +348,6 @@ function drawArrows(){
   marker.appendChild(mp); defs.appendChild(marker); svg.appendChild(defs);
   var byId = {};
   POND.species.forEach(function(s){ byId[s.id] = s; });
-  var edgeIndex = 0;
   // Edges run from food to eater: a species' eats list names its food,
   // so each entry yields one arrow food -> this species.
   POND.species.forEach(function(eater){
@@ -303,21 +372,39 @@ function drawArrows(){
       var bx = b.offsetLeft;
       var by = b.offsetTop - (b.offsetHeight - dB.offsetHeight) / 2;
       var dx = bx - ax, dy = by - ay;
-      var len = Math.sqrt(dx * dx + dy * dy);
-      if (len < 1) { return; }
-      var ux = dx / len, uy = dy / len;
+      if (Math.sqrt(dx * dx + dy * dy) < 1) { return; }
       // Radii come from the disc, not the button: the button is taller
       // than the disc because the label sits below it.
-      var r1 = dA.offsetWidth / 2 + 2;
-      var r2 = dB.offsetWidth / 2 + 2;
-      var x1 = ax + ux * r1, y1 = ay + uy * r1;
-      var x2 = bx - ux * r2, y2 = by - uy * r2;
-      var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-      var bend = (edgeIndex % 2 === 0 ? 12 : -12);
-      var cx = mx - uy * bend, cy = my + ux * bend;
+      var r1 = dA.offsetWidth / 2, r2 = dB.offsetWidth / 2;
+      // Routing (issue #68): labels hang below each disc and food sits a
+      // band below its eater, so an arrow arriving from directly below
+      // strikes through the eater label. Instead each arrow arrives at
+      // the lower-side edge of the eater disc, on the side its food is
+      // on, with the second control point pushed well out to that side
+      // and below the disc. The shaft therefore crosses the label band
+      // far to the side of the label text, then curves in above it.
+      // The one same-band link (minnow to dragonfly nymph) arcs gently
+      // over the gap between the discs, above both labels.
+      var s = ax < bx ? -1 : 1;
+      var x1, y1, x2, y2, c1x, c1y, c2x, c2y;
+      if (Math.abs(dy) < 10) {
+        x1 = ax + (r1 + 2); y1 = ay - r1 * 0.25;
+        x2 = bx - (r2 + 3); y2 = by;
+        var gap = Math.max(x2 - x1, 10);
+        c1x = x1 + gap * 0.45; c1y = y1 - 22;
+        c2x = x2 - gap * 0.45; c2y = y2;
+      } else {
+        var vx = dx * 0.7 - s * 26, vy = dy;
+        var vl = Math.sqrt(vx * vx + vy * vy);
+        x1 = ax + (vx / vl) * (r1 + 2); y1 = ay + (vy / vl) * (r1 + 2);
+        x2 = bx + s * (r2 + 3) * 0.8; y2 = by + (r2 + 3) * 0.6;
+        c1x = (x1 + x2) / 2 + s * 18; c1y = y1 + (y2 - y1) * 0.3;
+        c2x = x2 + s * (r2 + 14); c2y = y2 + (r2 + 16);
+      }
       var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("d", "M" + x1.toFixed(1) + "," + y1.toFixed(1) +
-        " Q" + cx.toFixed(1) + "," + cy.toFixed(1) +
+        " C" + c1x.toFixed(1) + "," + c1y.toFixed(1) +
+        " " + c2x.toFixed(1) + "," + c2y.toFixed(1) +
         " " + x2.toFixed(1) + "," + y2.toFixed(1));
       path.setAttribute("fill", "none");
       path.setAttribute("stroke", "#D9E8E4");
@@ -327,14 +414,171 @@ function drawArrows(){
       path.setAttribute("data-food", food.id);
       path.setAttribute("data-eater", eater.id);
       svg.appendChild(path);
-      edgeIndex++;
     });
   });
 }
 
-document.getElementById("btn-play").addEventListener("click", function(){ show("screen-web"); });
+
+// --- Day 2 game: change card, predictions, lock-in, reveal ---
+var game = null;
+var ANSWER_WORD = { up: "Up", down: "Down", same: "Stays the same" };
+
+function speciesById(id) {
+  var found = null;
+  POND.species.forEach(function(s){ if (s.id === id) { found = s; } });
+  return found;
+}
+
+function shuffled(list) {
+  var out = list.slice();
+  for (var i = out.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+  }
+  return out;
+}
+
+function startGame() {
+  game = {
+    order: shuffled(CHANGES).slice(0, CHANGES_PER_GAME),
+    index: 0,
+    picks: {},
+    phase: "predict"
+  };
+  show("screen-web");
+  renderChange();
+}
+
+function currentChange() { return game.order[game.index]; }
+function askedPredictions() { return currentChange().predictions.slice(0, ASK_PER_CHANGE); }
+
+function renderChange() {
+  var change = currentChange();
+  game.picks = {};
+  game.phase = "predict";
+  document.getElementById("change-count").textContent =
+    "Change " + (game.index + 1) + " of " + CHANGES_PER_GAME;
+  document.getElementById("change-text").textContent = change.change;
+  document.getElementById("done-panel").hidden = true;
+  document.getElementById("btn-again").hidden = true;
+  var see = document.getElementById("btn-see");
+  see.hidden = false; see.disabled = true;
+  document.getElementById("btn-next").hidden = true;
+  // Clear last reveal, glow the asked species.
+  document.querySelectorAll(".sp").forEach(function(el){
+    el.classList.remove("asked", "reveal-up", "reveal-down", "reveal-same", "sel");
+  });
+  document.querySelectorAll("#arrows > path").forEach(function(p){ p.classList.remove("pulse"); });
+  var asked = askedPredictions();
+  asked.forEach(function(pred){
+    document.getElementById("sp-" + pred.species).classList.add("asked");
+  });
+  var holder = document.getElementById("pred-panels");
+  holder.innerHTML = "";
+  asked.forEach(function(pred){
+    var sp = speciesById(pred.species);
+    var panel = document.createElement("div");
+    panel.className = "pred-panel";
+    panel.id = "pred-" + pred.species;
+    var h = document.createElement("h3");
+    h.textContent = sp.name;
+    panel.appendChild(h);
+    var q = document.createElement("p");
+    q.className = "pred-q";
+    q.textContent = "What happens to the " + sp.name.toLowerCase() + "?";
+    panel.appendChild(q);
+    var row = document.createElement("div");
+    row.className = "pred-row";
+    ["up", "down", "same"].forEach(function(answer){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pred-btn";
+      btn.textContent = ANSWER_WORD[answer];
+      btn.dataset.species = pred.species;
+      btn.dataset.answer = answer;
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-label", sp.name + ": " + ANSWER_WORD[answer]);
+      btn.addEventListener("click", function(){ pick(pred.species, answer); });
+      row.appendChild(btn);
+    });
+    panel.appendChild(row);
+    var explain = document.createElement("p");
+    explain.className = "explain";
+    explain.id = "explain-" + pred.species;
+    explain.hidden = true;
+    panel.appendChild(explain);
+    holder.appendChild(panel);
+  });
+  document.getElementById("change-card").scrollIntoView({ block: "start" });
+}
+
+function pick(speciesId, answer) {
+  if (!game || game.phase !== "predict") { return; }
+  game.picks[speciesId] = answer;
+  document.querySelectorAll(".pred-btn").forEach(function(btn){
+    if (btn.dataset.species === speciesId) {
+      btn.setAttribute("aria-pressed", btn.dataset.answer === answer ? "true" : "false");
+    }
+  });
+  var ready = askedPredictions().every(function(pred){ return !!game.picks[pred.species]; });
+  document.getElementById("btn-see").disabled = !ready;
+}
+
+function reveal() {
+  if (!game || game.phase !== "predict") { return; }
+  var asked = askedPredictions();
+  if (!asked.every(function(pred){ return !!game.picks[pred.species]; })) { return; }
+  game.phase = "reveal";
+  document.getElementById("btn-see").hidden = true;
+  document.querySelectorAll(".pred-btn").forEach(function(btn){ btn.disabled = true; });
+  asked.forEach(function(pred){
+    var sp = speciesById(pred.species);
+    var node = document.getElementById("sp-" + pred.species);
+    node.classList.remove("asked");
+    node.classList.add("reveal-" + pred.answer);
+    // Pulse the arrows touching this species: the links that carried
+    // the effect to it, and on from it.
+    document.querySelectorAll("#arrows > path").forEach(function(p){
+      if (p.dataset.food === pred.species || p.dataset.eater === pred.species) {
+        p.classList.add("pulse");
+      }
+    });
+    var explain = document.getElementById("explain-" + pred.species);
+    explain.innerHTML = "";
+    var verdict = document.createElement("span");
+    verdict.className = "verdict";
+    verdict.textContent = game.picks[pred.species] === pred.answer
+      ? "That is it - here is what happened."
+      : "Not quite - here is what happened.";
+    explain.appendChild(verdict);
+    explain.appendChild(document.createTextNode(
+      sp.name + " - " + ANSWER_WORD[pred.answer] + ". " + pred.why));
+    explain.hidden = false;
+  });
+  document.getElementById("btn-next").hidden = false;
+}
+
+function nextChange() {
+  if (!game || game.phase !== "reveal") { return; }
+  if (game.index + 1 < CHANGES_PER_GAME) {
+    game.index++;
+    renderChange();
+  } else {
+    game.phase = "done";
+    document.getElementById("btn-next").hidden = true;
+    document.getElementById("done-panel").hidden = false;
+    document.getElementById("btn-again").hidden = false;
+    document.getElementById("done-panel").scrollIntoView({ block: "center" });
+  }
+}
+
+document.getElementById("btn-see").addEventListener("click", reveal);
+document.getElementById("btn-next").addEventListener("click", nextChange);
+document.getElementById("btn-again").addEventListener("click", startGame);
+
+document.getElementById("btn-play").addEventListener("click", startGame);
 document.getElementById("btn-howto").addEventListener("click", function(){ show("screen-howto"); });
-document.getElementById("btn-howto-play").addEventListener("click", function(){ show("screen-web"); });
+document.getElementById("btn-howto-play").addEventListener("click", startGame);
 document.getElementById("btn-howto-back").addEventListener("click", function(){ show("screen-home"); });
 document.getElementById("btn-web-back").addEventListener("click", function(){ show("screen-home"); });
 
@@ -346,13 +590,22 @@ window.addEventListener("resize", function(){
   }, 150);
 });
 
-if (POND && POND.species) {
+if (POND && POND.species && CHANGES && CHANGES.length) {
   buildWeb();
   if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function(){ drawArrows(); }); }
 } else {
   document.getElementById("blurb").textContent = "The pond data did not load.";
 }
-window.__fw = { version: VERSION, pond: POND, drawArrows: drawArrows, show: show };
+window.__fw = { version: VERSION, pond: POND, changes: CHANGES,
+  drawArrows: drawArrows, show: show, startGame: startGame,
+  gameState: function(){
+    if (!game) { return null; }
+    return { phase: game.phase, index: game.index,
+      order: game.order.map(function(c){ return c.id; }),
+      current: currentChange().id,
+      asked: askedPredictions().map(function(p){ return p.species; }),
+      picks: Object.assign({}, game.picks) };
+  } };
 </script>
 </body>
 </html>
