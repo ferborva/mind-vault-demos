@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food Web - One change. Three guesses.</title>
+<style>
+  /* Food Web - Day 1. Visual identity: a calm pond at dusk. NOT the Six
+     Moves punk style: no hot pink, no hot orange, no chunky black borders,
+     no hard offset shadows, no stickers, no jitter, no shouty poster type.
+     Palette (section 6, use only these): Deep Pond Teal #14524F, Shallow
+     Water #2E7D74, Duckweed Green #7FB069, Algae Lime #B7E4A8, Sunlit
+     Shallow #EAF6EC, Minnow Silver #D9E8E4, Heron White #F7FBF8,
+     Reed Clay #C97B4A (sparingly: heron beak and the Day 2
+     "See what happened" button only - absent on Day 1 by design).
+     Type floor: no text under 14px. Motion: drift, float, bob and fade
+     only - nothing snaps, shakes, flashes, jumps or spins. */
+  :root{
+    --pond:#14524F;
+    --shallow:#2E7D74;
+    --duckweed:#7FB069;
+    --lime:#B7E4A8;
+    --sunlit:#EAF6EC;
+    --silver:#D9E8E4;
+    --heron:#F7FBF8;
+    --clay:#C97B4A;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--pond); color:var(--heron);
+    font:17px/1.6 "Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:680px; margin:0 auto; padding:24px 18px 64px}
+  h1,h2,h3{
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    font-weight:700; letter-spacing:.01em; color:var(--heron);
+  }
+  h1{font-size:38px; line-height:1.1; margin:0 0 8px}
+  h2{font-size:26px; line-height:1.2; margin:0 0 10px}
+  h3{font-size:20px; line-height:1.3; margin:0 0 8px}
+  .tagline{font-size:19px; font-weight:700; color:var(--lime); margin:0 0 10px}
+  .sub{font-size:17px; margin:0 0 24px}
+  .foot{font-size:14px; color:var(--silver); margin:28px 0 0; line-height:1.5}
+  .eyebrow{
+    font-size:14px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--silver); margin:0 0 8px;
+  }
+  .screen{display:none}
+  .screen.active{display:block; animation:fadeIn .5s ease both}
+  @keyframes fadeIn{from{opacity:0} to{opacity:1}}
+  button{
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; font-weight:700;
+    font-size:17px; cursor:pointer; min-height:48px; border-radius:14px; padding:12px 20px;
+  }
+  button:focus-visible{outline:3px solid var(--lime); outline-offset:2px}
+  .btn-play{
+    display:block; width:100%; background:var(--duckweed); color:var(--pond);
+    border:2px solid var(--duckweed); margin:0 0 12px;
+  }
+  .btn-ghost{
+    display:block; width:100%; background:transparent; color:var(--heron);
+    border:2px solid var(--heron); margin:0 0 12px;
+  }
+  .btn-quiet{
+    display:block; width:100%; background:transparent; color:var(--silver);
+    border:2px solid var(--silver); margin:20px 0 0;
+  }
+  @media (hover:hover){
+    .btn-play:hover{background:var(--lime); border-color:var(--lime)}
+    .btn-ghost:hover{background:rgba(247,251,248,.12)}
+    .btn-quiet:hover{background:rgba(217,232,228,.12)}
+    .sp:hover .disc{filter:brightness(1.08)}
+  }
+  .panel{
+    background:var(--sunlit); color:var(--pond); border-radius:16px;
+    padding:20px 18px; margin:0 0 14px;
+  }
+  .panel h3{color:var(--pond); margin:0 0 6px}
+  .panel p{margin:0; font-size:17px}
+  .why{
+    background:var(--shallow); color:var(--heron); border-radius:16px;
+    padding:20px 18px; margin:0 0 14px; font-size:17px;
+  }
+  .why p{margin:0}
+  .levels{margin:24px 0 0}
+  .level-card{
+    background:var(--sunlit); color:var(--pond); border-radius:16px;
+    padding:16px 18px; margin:0 0 12px;
+  }
+  .level-card h3{color:var(--pond); margin:0 0 4px}
+  .level-card p{margin:0; font-size:15px}
+  .level-card.locked{opacity:.75}
+  .level-card .best{color:var(--pond); font-weight:700}
+  .web{
+    position:relative; height:560px; overflow:hidden;
+    background:linear-gradient(180deg, var(--shallow) 0%, var(--pond) 100%);
+    border:1px solid rgba(247,251,248,.28); border-radius:20px;
+  }
+  .web svg.arrows{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+  .bubble{
+    position:absolute; bottom:-14px; border-radius:50%;
+    background:rgba(247,251,248,.30);
+    animation:rise 9s linear infinite;
+  }
+  @keyframes rise{
+    0%{transform:translateY(0); opacity:0}
+    12%{opacity:.7}
+    100%{transform:translateY(-540px); opacity:0}
+  }
+  .sp{
+    position:absolute; transform:translate(-50%,-50%);
+    background:none; border:none; padding:0; width:112px; min-height:48px;
+    animation:bob 3.6s ease-in-out infinite;
+  }
+  .sp .disc{
+    width:84px; height:84px; margin:0 auto; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--sunlit), var(--lime));
+    display:flex; align-items:center; justify-content:center;
+    font-size:40px; line-height:1;
+    box-shadow:0 2px 10px rgba(0,0,0,.20);
+  }
+  .sp .nm{
+    display:block; width:132px; margin:6px 0 0; text-align:center;
+    position:relative; left:50%; transform:translateX(-50%);
+    font-size:14px; font-weight:700; line-height:1.25;
+    color:var(--heron); text-shadow:0 1px 3px rgba(0,0,0,.40);
+  }
+  .sp.sel .disc{outline:3px solid var(--lime); outline-offset:2px}
+  @keyframes bob{0%,100%{margin-top:0} 50%{margin-top:-5px}}
+  .legend{font-size:14px; color:var(--silver); margin:12px 2px 0; line-height:1.5}
+  .blurb{
+    background:var(--sunlit); color:var(--pond); border-radius:14px;
+    padding:14px 16px; margin:14px 0 0; min-height:66px; font-size:16px; line-height:1.5;
+  }
+  .blurb strong{color:var(--pond)}
+  @media (max-width:480px){
+    .wrap{padding:20px 14px 56px}
+    h1{font-size:32px}
+    .web{height:520px}
+    .sp{width:96px}
+    .sp .disc{width:72px; height:72px; font-size:34px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .screen.active{animation:none}
+    .sp{animation:none}
+    .bubble{animation:none; display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section class="screen active" id="screen-home" aria-label="Home">
+    <p class="eyebrow">Mind Vault - Systems Thinking</p>
+    <h1>Food Web</h1>
+    <p class="tagline">One change. Three guesses. Watch the whole pond answer.</p>
+    <p class="sub">A pond is a web, not a chain. When one thing changes, lots of things change at once - in different directions. Guess what happens, then watch it ripple.</p>
+    <button class="btn-play" id="btn-play" type="button">Play</button>
+    <button class="btn-ghost" id="btn-howto" type="button">How to play</button>
+    <div class="levels" aria-label="Levels">
+      <div class="level-card" id="card-l1">
+        <h3>Pond Watcher</h3>
+        <p>Level 1 - the pond web, seven creatures. <span class="best">Best score: not played yet.</span></p>
+      </div>
+      <div class="level-card locked" id="card-l2">
+        <h3>Garden Keeper - locked</h3>
+        <p>Level 2 - the garden web. Score 9 or more out of 12 at Pond Watcher to unlock it.</p>
+      </div>
+      <div class="level-card locked" id="card-l3">
+        <h3>Reef Reader - locked</h3>
+        <p>Level 3 - the reef web. Score 12 or more out of 18 at Garden Keeper to unlock it.</p>
+      </div>
+    </div>
+    <p class="foot">A thinking game about ponds. It does not teach a school subject or promise a sharper brain - it is good fun with a live web.</p>
+  </section>
+
+  <section class="screen" id="screen-howto" aria-label="How to play">
+    <h2>How to play</h2>
+    <div class="panel"><h3>Read the web</h3><p>Read the web - arrows point from food to eater.</p></div>
+    <div class="panel"><h3>Guess what happens</h3><p>One change happens - guess Up, Down or Stays the same for each glowing creature.</p></div>
+    <div class="panel"><h3>Talk it out first</h3><p>Talk it out first, then tap See what happened and watch the ripple.</p></div>
+    <div class="why"><p>Ponds, gardens and reefs all work this way - one small change touches everything it is connected to. Practising that kind of thinking here is a good habit for the real world too.</p></div>
+    <button class="btn-play" id="btn-howto-play" type="button">Play</button>
+    <button class="btn-quiet" id="btn-howto-back" type="button">Back home</button>
+  </section>
+
+  <section class="screen" id="screen-web" aria-label="The pond">
+    <h2>The pond</h2>
+    <div class="web" id="web">
+      <svg class="arrows" id="arrows" aria-hidden="true"></svg>
+    </div>
+    <p class="legend">Arrows point from food to eater. Tap a creature to meet it.</p>
+    <p class="blurb" id="blurb">Tap a creature in the pond to meet it. The pond is ready - the first change arrives soon.</p>
+    <button class="btn-quiet" id="btn-web-back" type="button">Back home</button>
+  </section>
+
+</div>
+<script>
+"use strict";
+/* Food Web - Day 1 (issue #65). Home, How to play, and the pond web
+   diagram. No game logic yet: no change card, no predictions, no
+   reveal, no scoring, no persistence. The web is the whole game board,
+   drawn from the pond data below, alive and readable on desktop and
+   phone. */
+var POND = {"species":[{"band":1,"blurb":"Tiny green plants floating in the water.","eats":[],"emoji":"🌱","id":"algae","left":32,"name":"Algae","top":88},{"band":1,"blurb":"Leafy weed rooted on the pond floor.","eats":[],"emoji":"🌿","id":"pondweed","left":68,"name":"Pondweed","top":88},{"band":2,"blurb":"Glides along eating algae.","eats":["algae"],"emoji":"🐌","id":"snail","left":18,"name":"Snail","top":60},{"band":2,"blurb":"A baby frog, still with its tail. Eats algae and pondweed.","eats":["algae","pondweed"],"emoji":"🐸","id":"tadpole","left":50,"name":"Tadpole","top":60},{"band":3,"blurb":"A small silver fish. Eats snails and tadpoles.","eats":["snail","tadpole"],"emoji":"🐟","id":"minnow","left":32,"name":"Minnow","top":33},{"band":3,"blurb":"Lives underwater and hunts tadpoles and minnows. One day it will grow wings.","eats":["tadpole","minnow"],"emoji":"🪰","id":"dragonfly","left":68,"name":"Dragonfly nymph","top":33},{"band":4,"blurb":"Stands tall and still, then strikes. Eats minnows and dragonfly nymphs.","eats":["minnow","dragonfly"],"emoji":"🦢","id":"heron","left":50,"name":"Heron","top":10}],"version":"day1"};
+var VERSION = "day1";
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0, 0);
+  if (id === "screen-web") { requestAnimationFrame(drawArrows); }
+}
+
+function buildWeb(){
+  var web = document.getElementById("web");
+  var i, sp, disc, nm;
+  // Bubbles rise slowly from the pond floor.
+  var bubbles = [[8,10,0],[22,7,3],[38,12,6],[55,8,1.5],[70,11,4.5],[86,7,7.5],[93,10,2.5]];
+  bubbles.forEach(function(b){
+    var d = document.createElement("div");
+    d.className = "bubble";
+    d.style.left = b[0] + "%";
+    d.style.width = b[1] + "px"; d.style.height = b[1] + "px";
+    d.style.animationDelay = b[2] + "s";
+    web.appendChild(d);
+  });
+  POND.species.forEach(function(s, idx){
+    sp = document.createElement("button");
+    sp.type = "button";
+    sp.className = "sp";
+    sp.id = "sp-" + s.id;
+    sp.style.left = s.left + "%";
+    sp.style.top = s.top + "%";
+    sp.style.animationDelay = (idx * 0.45) + "s";
+    sp.setAttribute("aria-label", s.name + ". " + s.blurb);
+    disc = document.createElement("span");
+    disc.className = "disc";
+    disc.textContent = s.emoji;
+    nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = s.name;
+    sp.appendChild(disc); sp.appendChild(nm);
+    sp.addEventListener("click", function(){
+      document.querySelectorAll(".sp").forEach(function(x){ x.classList.remove("sel"); });
+      sp.classList.add("sel");
+      var b = document.getElementById("blurb");
+      b.innerHTML = "";
+      var strong = document.createElement("strong");
+      strong.textContent = s.name + " - ";
+      b.appendChild(strong);
+      b.appendChild(document.createTextNode(s.blurb));
+    });
+    web.appendChild(sp);
+  });
+}
+
+function drawArrows(){
+  var web = document.getElementById("web");
+  var svg = document.getElementById("arrows");
+  var w = web.clientWidth, h = web.clientHeight;
+  if (!w || !h) { return; }
+  svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+  while (svg.firstChild) { svg.removeChild(svg.firstChild); }
+  var defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+  var marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+  marker.setAttribute("id", "ah");
+  marker.setAttribute("markerUnits", "userSpaceOnUse");
+  marker.setAttribute("markerWidth", "12"); marker.setAttribute("markerHeight", "12");
+  marker.setAttribute("refX", "10"); marker.setAttribute("refY", "6");
+  marker.setAttribute("orient", "auto-start-reverse");
+  var mp = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  mp.setAttribute("d", "M0,0 L12,6 L0,12 Z");
+  mp.setAttribute("fill", "#D9E8E4");
+  marker.appendChild(mp); defs.appendChild(marker); svg.appendChild(defs);
+  var byId = {};
+  POND.species.forEach(function(s){ byId[s.id] = s; });
+  var edgeIndex = 0;
+  // Edges run from food to eater: a species' eats list names its food,
+  // so each entry yields one arrow food -> this species.
+  POND.species.forEach(function(eater){
+    (eater.eats || []).forEach(function(foodId){
+      var food = byId[foodId];
+      var a = document.getElementById("sp-" + food.id);
+      var b = document.getElementById("sp-" + eater.id);
+      if (!a || !b) { return; }
+      // The node is positioned with left/top % plus translate(-50%,-50%),
+      // so the BUTTON's visual centre is (offsetLeft, offsetTop) - the
+      // translate cancels the half-width/half-height. But the arrows must
+      // meet the DISC, and the disc sits above the button's centre because
+      // the label hangs below it. The disc's centre in web coordinates is
+      // therefore the button's visual centre, shifted up by the label's
+      // share: (button height - disc height) / 2. Using the button centre
+      // directly was the Day 1 bug that put every arrowhead ~12px low,
+      // under the label; adding w/2 and h/2 back (the first fix attempt)
+      // double-counted the translate and was worse.
+      var dA = a.querySelector(".disc"), dB = b.querySelector(".disc");
+      var ax = a.offsetLeft;
+      var ay = a.offsetTop - (a.offsetHeight - dA.offsetHeight) / 2;
+      var bx = b.offsetLeft;
+      var by = b.offsetTop - (b.offsetHeight - dB.offsetHeight) / 2;
+      var dx = bx - ax, dy = by - ay;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 1) { return; }
+      var ux = dx / len, uy = dy / len;
+      // Radii come from the disc, not the button: the button is taller
+      // than the disc because the label sits below it.
+      var r1 = dA.offsetWidth / 2 + 2;
+      var r2 = dB.offsetWidth / 2 + 2;
+      var x1 = ax + ux * r1, y1 = ay + uy * r1;
+      var x2 = bx - ux * r2, y2 = by - uy * r2;
+      var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      var bend = (edgeIndex % 2 === 0 ? 12 : -12);
+      var cx = mx - uy * bend, cy = my + ux * bend;
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M" + x1.toFixed(1) + "," + y1.toFixed(1) +
+        " Q" + cx.toFixed(1) + "," + cy.toFixed(1) +
+        " " + x2.toFixed(1) + "," + y2.toFixed(1));
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "#D9E8E4");
+      path.setAttribute("stroke-width", "3");
+      path.setAttribute("stroke-opacity", "1");
+      path.setAttribute("marker-end", "url(#ah)");
+      path.setAttribute("data-food", food.id);
+      path.setAttribute("data-eater", eater.id);
+      svg.appendChild(path);
+      edgeIndex++;
+    });
+  });
+}
+
+document.getElementById("btn-play").addEventListener("click", function(){ show("screen-web"); });
+document.getElementById("btn-howto").addEventListener("click", function(){ show("screen-howto"); });
+document.getElementById("btn-howto-play").addEventListener("click", function(){ show("screen-web"); });
+document.getElementById("btn-howto-back").addEventListener("click", function(){ show("screen-home"); });
+document.getElementById("btn-web-back").addEventListener("click", function(){ show("screen-home"); });
+
+var _rt;
+window.addEventListener("resize", function(){
+  clearTimeout(_rt);
+  _rt = setTimeout(function(){
+    if (document.getElementById("screen-web").classList.contains("active")) { drawArrows(); }
+  }, 150);
+});
+
+if (POND && POND.species) {
+  buildWeb();
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function(){ drawArrows(); }); }
+} else {
+  document.getElementById("blurb").textContent = "The pond data did not load.";
+}
+window.__fw = { version: VERSION, pond: POND, drawArrows: drawArrows, show: show };
+</script>
+</body>
+</html>
