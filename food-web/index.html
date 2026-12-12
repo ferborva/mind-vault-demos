@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Food Web - One change. Three guesses.</title>
 <style>
-  /* Food Web - Day 3. Visual identity: a calm pond at dusk. NOT the Six
+  /* Food Web - Day 4. Three webs: pond, garden and reef, all in the
+     same calm identity with palette shifts per web. Day 3 was Visual identity: a calm pond at dusk. NOT the Six
      Moves punk style: no hot pink, no hot orange, no chunky black borders,
      no hard offset shadows, no stickers, no jitter, no shouty poster type.
      Palette (section 6, use only these): Deep Pond Teal #14524F, Shallow
@@ -45,7 +46,7 @@
   .sub{font-size:17px; margin:0 0 24px}
   .foot{font-size:14px; color:var(--silver); margin:28px 0 0; line-height:1.5}
   .eyebrow{
-    font-size:14px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+    font-size:14px; font-weight:700; letter-spacing:.02em;
     color:var(--silver); margin:0 0 8px;
   }
   .screen{display:none}
@@ -76,6 +77,7 @@
     .pred-btn:hover{background:rgba(183,228,168,.35)}
     .btn-see:hover:not(:disabled){filter:brightness(1.08)}
     .btn-next:hover{background:var(--lime); border-color:var(--lime)}
+    .btn-level:hover{background:var(--lime); border-color:var(--lime)}
   }
   .panel{
     background:var(--sunlit); color:var(--pond); border-radius:16px;
@@ -97,6 +99,18 @@
   .level-card p{margin:0; font-size:15px}
   .level-card.locked{opacity:.75}
   .level-card .best{color:var(--pond); font-weight:700}
+  .btn-level{
+    display:block; width:100%; background:var(--duckweed); color:var(--pond);
+    border:2px solid var(--duckweed); margin:12px 0 0; min-height:48px;
+  }
+  .web.garden{
+    height:600px;
+    background:linear-gradient(180deg, var(--duckweed) 0%, var(--shallow) 55%, var(--pond) 100%);
+  }
+  .web.reef{
+    height:640px;
+    background:linear-gradient(180deg, var(--pond) 0%, var(--shallow) 70%, var(--duckweed) 130%);
+  }
   .web{
     position:relative; height:580px; overflow:hidden;
     background:linear-gradient(180deg, var(--shallow) 0%, var(--pond) 100%);
@@ -194,6 +208,11 @@
     .wrap{padding:20px 14px 56px}
     h1{font-size:32px}
     .web{height:560px}
+    .web.garden{height:580px}
+    .web.reef{height:620px}
+    .web.garden .sp, .web.reef .sp{width:88px}
+    .web.garden .sp .nm, .web.reef .sp .nm{width:88px}
+    .web.garden .sp .disc, .web.reef .sp .disc{width:64px; height:64px; font-size:30px}
     .sp .nm{width:96px}
     .sp{width:96px}
     .sp .disc{width:72px; height:72px; font-size:34px}
@@ -223,14 +242,17 @@
       <div class="level-card" id="card-l1">
         <h3>Pond Watcher</h3>
         <p>Level 1 - the pond web, seven creatures. <span class="best" id="best-l1">Best score: not played yet.</span></p>
+        <button class="btn-level" id="btn-l1" type="button">Play the pond web</button>
       </div>
       <div class="level-card locked" id="card-l2">
         <h3 id="card-l2-title">Garden Keeper - locked</h3>
         <p><span id="card-l2-text">Level 2 - the garden web. Score 9 or more out of 12 at Pond Watcher to unlock it.</span> <span class="best" id="best-l2">Best score: not played yet.</span></p>
+        <button class="btn-level" id="btn-l2" type="button" hidden>Play the garden web</button>
       </div>
       <div class="level-card locked" id="card-l3">
         <h3 id="card-l3-title">Reef Reader - locked</h3>
         <p><span id="card-l3-text">Level 3 - the reef web. Score 12 or more out of 18 at Garden Keeper to unlock it.</span> <span class="best" id="best-l3">Best score: not played yet.</span></p>
+        <button class="btn-level" id="btn-l3" type="button" hidden>Play the reef web</button>
       </div>
     </div>
     <p class="foot">A thinking game about ponds. It does not teach a school subject or promise a sharper brain - it is good fun with a live web.</p>
@@ -246,8 +268,8 @@
     <button class="btn-quiet" id="btn-howto-back" type="button">Back home</button>
   </section>
 
-  <section class="screen" id="screen-web" aria-label="The pond">
-    <h2>The pond</h2>
+  <section class="screen" id="screen-web" aria-label="The web">
+    <h2 id="web-title">The pond</h2>
     <div class="change-card" id="change-card">
       <p class="eyebrow" id="change-count">Change 1 of 6</p>
       <p class="change-text" id="change-text"></p>
@@ -276,23 +298,37 @@
 </div>
 <script>
 "use strict";
-/* Food Web - Day 3 (issue #65). Day 2 game plus scoring (correct
-   predictions only, 12 per Level 1 game, accuracy never speed), the
-   end screen, level unlocks, localStorage persistence (only
-   foodweb.unlocked, foodweb.best and foodweb.seenHowTo), the Talk it
-   out prompt on every change, and the Reader and Tapper role swap
-   line. The garden and reef webs are Day 4, so an unlocked Level 2
-   card says the garden is still growing rather than pretending to be
-   playable. "Next change" still appears at the reveal: the score is
-   counted at reveal, before the button shows, so tapping through the
-   animation early cannot change it, and no wait is forced. */
-var POND = {"species":[{"band":1,"blurb":"Tiny green plants floating in the water.","eats":[],"emoji":"🌱","id":"algae","left":32,"name":"Algae","top":84},{"band":1,"blurb":"Leafy weed rooted on the pond floor.","eats":[],"emoji":"🌿","id":"pondweed","left":68,"name":"Pondweed","top":84},{"band":2,"blurb":"Glides along eating algae.","eats":["algae"],"emoji":"🐌","id":"snail","left":18,"name":"Snail","top":58},{"band":2,"blurb":"A baby frog, still with its tail. Eats algae and pondweed.","eats":["algae","pondweed"],"emoji":"🐸","id":"tadpole","left":50,"name":"Tadpole","top":58},{"band":3,"blurb":"A small silver fish. Eats snails and tadpoles.","eats":["snail","tadpole"],"emoji":"🐟","id":"minnow","left":32,"name":"Minnow","top":32},{"band":3,"blurb":"Lives underwater and hunts tadpoles and minnows. One day it will grow wings.","eats":["tadpole","minnow"],"emoji":"🪰","id":"dragonfly","left":68,"name":"Dragonfly nymph","top":32},{"band":4,"blurb":"Stands tall and still, then strikes. Eats minnows and dragonfly nymphs.","eats":["minnow","dragonfly"],"emoji":"🦢","id":"heron","left":50,"name":"Heron","top":9}],"version":"day3"};
-var CHANGES = [{"id":"P01","level":1,"web":"pond","change":"All the herons fly away for winter.","talk":"Talk it out: who does the heron eat? What happens to them now?","predictions":[{"species":"minnow","answer":"up","why":"With no herons hunting, more minnows survive."},{"species":"dragonfly","answer":"up","why":"Fewer herons means more nymphs survive too."},{"species":"snail","answer":"down","why":"More minnows eat more snails."}]},{"id":"P02","level":1,"web":"pond","change":"A hot summer makes the algae bloom.","talk":"Talk it out: who eats the algae? Who eats them?","predictions":[{"species":"snail","answer":"up","why":"More algae means more food for snails."},{"species":"tadpole","answer":"up","why":"More algae means more food for tadpoles too."},{"species":"minnow","answer":"up","why":"More snails and tadpoles means more food for minnows."}]},{"id":"P03","level":1,"web":"pond","change":"A cold snap kills most of the pondweed.","talk":"Talk it out: who eats pondweed, and who eats them?","predictions":[{"species":"tadpole","answer":"down","why":"Less pondweed means less food for tadpoles."},{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"dragonfly","answer":"down","why":"Fewer tadpoles and minnows means less food for nymphs."}]},{"id":"P04","level":1,"web":"pond","change":"Lots of new minnows arrive from upstream.","talk":"Talk it out: what do minnows eat? Who eats minnows?","predictions":[{"species":"snail","answer":"down","why":"More minnows eat more snails."},{"species":"tadpole","answer":"down","why":"More minnows eat more tadpoles too."},{"species":"dragonfly","answer":"up","why":"More minnows means more food for nymphs."}]},{"id":"P05","level":1,"web":"pond","change":"Dragonfly nymphs hatch into dragonflies and leave the pond.","talk":"Talk it out: what did the nymphs eat? Who ate the nymphs?","predictions":[{"species":"tadpole","answer":"up","why":"With no nymphs hunting, more tadpoles survive."},{"species":"minnow","answer":"up","why":"With no nymphs hunting, more minnows survive too."},{"species":"heron","answer":"same","why":"More minnows to eat, but no nymphs at all, so it roughly balances out."}]},{"id":"P06","level":1,"web":"pond","change":"The pond dries out a little and the algae shrinks back.","talk":"Talk it out: who eats the algae? Follow it up the web.","predictions":[{"species":"snail","answer":"down","why":"Less algae means less food for snails."},{"species":"tadpole","answer":"down","why":"Less algae means less food for tadpoles too."},{"species":"minnow","answer":"down","why":"Fewer snails and tadpoles means less food for minnows."}]},{"id":"P07","level":1,"web":"pond","change":"Rain washes in extra nutrients and the pondweed grows thick.","talk":"Talk it out: who eats pondweed? Follow it up the web.","predictions":[{"species":"tadpole","answer":"up","why":"More pondweed means more food for tadpoles."},{"species":"minnow","answer":"up","why":"More tadpoles means more food for minnows."},{"species":"heron","answer":"up","why":"More minnows means more food for herons."}]},{"id":"P08","level":1,"web":"pond","change":"A heron family moves in and stays all summer.","talk":"Talk it out: who does the heron eat? Who eats them?","predictions":[{"species":"minnow","answer":"down","why":"More herons eat more minnows."},{"species":"dragonfly","answer":"down","why":"More herons eat more nymphs too."},{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."}]},{"id":"P09","level":1,"web":"pond","change":"The tadpoles grow legs and hop away as young frogs.","talk":"Talk it out: who eats tadpoles? Who eats them?","predictions":[{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"dragonfly","answer":"down","why":"Fewer tadpoles and minnows means less food for nymphs."},{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."}]},{"id":"P10","level":1,"web":"pond","change":"Snails have a bumper breeding season.","talk":"Talk it out: what do snails eat? Who eats snails?","predictions":[{"species":"minnow","answer":"up","why":"More snails means more food for minnows."},{"species":"algae","answer":"down","why":"More snails eat more algae."},{"species":"dragonfly","answer":"up","why":"More minnows means more food for nymphs."}]},{"id":"P11","level":1,"web":"pond","change":"Shade from a fallen tree cools the pond and the algae fades.","talk":"Talk it out: who eats the algae? Follow it all the way up.","predictions":[{"species":"tadpole","answer":"down","why":"Less algae means less food for tadpoles."},{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"heron","answer":"down","why":"Fewer minnows means less food for herons."}]},{"id":"P12","level":1,"web":"pond","change":"A visiting heron eats half the minnows.","talk":"Talk it out: what do minnows eat? Who eats minnows?","predictions":[{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."},{"species":"tadpole","answer":"up","why":"Fewer minnows eat fewer tadpoles too."},{"species":"dragonfly","answer":"down","why":"Fewer minnows means less food for nymphs."}]}];
-var VERSION = "day3";
-var ASK_PER_CHANGE = 2;
+/* Food Web - Day 4 (issue #65). All three webs playable: pond
+   (Level 1, 2 predictions per change, 12 per game), garden (Level 2,
+   3 per change, 18 per game) and reef (Level 3, 3 per change, 18 per
+   game), with the full 30-change pool (P01-P14, G01-G08, R01-R08).
+   Six changes per game at every level, shuffled, no repeats. Unlocks
+   per section 2: 9 or more out of 12 at Level 1 unlocks Level 2, 12
+   or more out of 18 at Level 2 unlocks Level 3. Unlocks are
+   permanent, best per level never drops, and the gentle end lines are
+   the exact section 7 copy (the pond wording is the authored copy at
+   every level). localStorage holds only foodweb.unlocked,
+   foodweb.best and foodweb.seenHowTo. P13 and P14 are authored as
+   Level 2 pond changes; they join the pond pool and Level 1 asks
+   their first two predictions like every pond change, so all 30
+   changes can actually be played. "Next change" still appears at the
+   reveal: the score is counted at reveal, before the button shows,
+   so tapping through the animation early cannot change it. */
+var WEBS = {"pond":{"id":"pond","name":"The pond","level":1,"species":[{"band":1,"blurb":"Tiny green plants floating in the water.","eats":[],"emoji":"🌱","id":"algae","left":32,"name":"Algae","top":84},{"band":1,"blurb":"Leafy weed rooted on the pond floor.","eats":[],"emoji":"🌿","id":"pondweed","left":68,"name":"Pondweed","top":84},{"band":2,"blurb":"Glides along eating algae.","eats":["algae"],"emoji":"🐌","id":"snail","left":18,"name":"Snail","top":58},{"band":2,"blurb":"A baby frog, still with its tail. Eats algae and pondweed.","eats":["algae","pondweed"],"emoji":"🐸","id":"tadpole","left":50,"name":"Tadpole","top":58},{"band":3,"blurb":"A small silver fish. Eats snails and tadpoles.","eats":["snail","tadpole"],"emoji":"🐟","id":"minnow","left":32,"name":"Minnow","top":32},{"band":3,"blurb":"Lives underwater and hunts tadpoles and minnows. One day it will grow wings.","eats":["tadpole","minnow"],"emoji":"🪰","id":"dragonfly","left":68,"name":"Dragonfly nymph","top":32},{"band":4,"blurb":"Stands tall and still, then strikes. Eats minnows and dragonfly nymphs.","eats":["minnow","dragonfly"],"emoji":"🦢","id":"heron","left":50,"name":"Heron","top":9}]},"garden":{"id":"garden","name":"The garden","level":2,"species":[{"id":"clover","name":"Clover","band":1,"eats":[],"emoji":"🍀","left":50,"top":87,"blurb":"Soft green leaves that feed half the garden."},{"id":"aphid","name":"Aphid","band":2,"eats":["clover"],"emoji":"🪲","left":16,"top":63,"blurb":"A tiny sap-sucking bug. Eats clover."},{"id":"slug","name":"Slug","band":2,"eats":["clover"],"emoji":"🐌","left":50,"top":63,"blurb":"Slow, soft and slimy. Eats clover."},{"id":"caterpillar","name":"Caterpillar","band":2,"eats":["clover"],"emoji":"🐛","left":84,"top":63,"blurb":"Munches clover leaves all day long."},{"id":"ladybird","name":"Ladybird","band":3,"eats":["aphid"],"emoji":"🐞","left":14,"top":30,"blurb":"A spotty red beetle. Eats aphids."},{"id":"sparrow","name":"Sparrow","band":3,"eats":["aphid","caterpillar"],"emoji":"🐦","left":40,"top":38,"blurb":"A small brown bird. Eats aphids and caterpillars."},{"id":"blackbird","name":"Blackbird","band":3,"eats":["slug","caterpillar"],"emoji":"🐦‍⬛","left":61,"top":29,"blurb":"A dark garden bird. Eats slugs and caterpillars."},{"id":"hedgehog","name":"Hedgehog","band":3,"eats":["slug"],"emoji":"🦔","left":89,"top":40,"blurb":"Snuffles about at dusk. Eats slugs."}]},"reef":{"id":"reef","name":"The reef","level":3,"species":[{"id":"phytoplankton","name":"Phytoplankton","band":1,"eats":[],"emoji":"🦠","left":10,"top":90,"blurb":"Tiny drifting plants that feed the reef."},{"id":"seaweed","name":"Seaweed","band":1,"eats":[],"emoji":"🌿","left":52,"top":90,"blurb":"Leafy weed swaying in the current."},{"id":"shrimp","name":"Shrimp","band":2,"eats":["phytoplankton"],"emoji":"🦐","left":20,"top":74,"blurb":"A small pink swimmer. Eats phytoplankton."},{"id":"parrotfish","name":"Parrotfish","band":2,"eats":["seaweed"],"emoji":"🐟","left":38,"top":62,"blurb":"Nibbles seaweed off the rocks."},{"id":"urchin","name":"Sea urchin","band":2,"eats":["seaweed"],"emoji":"🦔","left":64,"top":58,"blurb":"A spiky ball that grazes on seaweed."},{"id":"turtle","name":"Sea turtle","band":2,"eats":["seaweed"],"emoji":"🐢","left":88,"top":64,"blurb":"A calm grazer. Eats seaweed."},{"id":"clownfish","name":"Clownfish","band":3,"eats":["shrimp"],"emoji":"🐠","left":26,"top":44,"blurb":"A bright little fish. Eats shrimp."},{"id":"octopus","name":"Octopus","band":4,"eats":["shrimp","clownfish","urchin"],"emoji":"🐙","left":74,"top":29,"blurb":"Eight arms, always hungry. Eats shrimp, clownfish and sea urchins."},{"id":"shark","name":"Reef shark","band":5,"eats":["clownfish","octopus","turtle"],"emoji":"🦈","left":36,"top":10,"blurb":"The top hunter of the reef. Eats clownfish, octopuses and sea turtles."}]}};
+var CHANGES = [{"id":"P01","level":1,"web":"pond","change":"All the herons fly away for winter.","talk":"Talk it out: who does the heron eat? What happens to them now?","predictions":[{"species":"minnow","answer":"up","why":"With no herons hunting, more minnows survive."},{"species":"dragonfly","answer":"up","why":"Fewer herons means more nymphs survive too."},{"species":"snail","answer":"down","why":"More minnows eat more snails."}]},{"id":"P02","level":1,"web":"pond","change":"A hot summer makes the algae bloom.","talk":"Talk it out: who eats the algae? Who eats them?","predictions":[{"species":"snail","answer":"up","why":"More algae means more food for snails."},{"species":"tadpole","answer":"up","why":"More algae means more food for tadpoles too."},{"species":"minnow","answer":"up","why":"More snails and tadpoles means more food for minnows."}]},{"id":"P03","level":1,"web":"pond","change":"A cold snap kills most of the pondweed.","talk":"Talk it out: who eats pondweed, and who eats them?","predictions":[{"species":"tadpole","answer":"down","why":"Less pondweed means less food for tadpoles."},{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"dragonfly","answer":"down","why":"Fewer tadpoles and minnows means less food for nymphs."}]},{"id":"P04","level":1,"web":"pond","change":"Lots of new minnows arrive from upstream.","talk":"Talk it out: what do minnows eat? Who eats minnows?","predictions":[{"species":"snail","answer":"down","why":"More minnows eat more snails."},{"species":"tadpole","answer":"down","why":"More minnows eat more tadpoles too."},{"species":"dragonfly","answer":"up","why":"More minnows means more food for nymphs."}]},{"id":"P05","level":1,"web":"pond","change":"Dragonfly nymphs hatch into dragonflies and leave the pond.","talk":"Talk it out: what did the nymphs eat? Who ate the nymphs?","predictions":[{"species":"tadpole","answer":"up","why":"With no nymphs hunting, more tadpoles survive."},{"species":"minnow","answer":"up","why":"With no nymphs hunting, more minnows survive too."},{"species":"heron","answer":"same","why":"More minnows to eat, but no nymphs at all, so it roughly balances out."}]},{"id":"P06","level":1,"web":"pond","change":"The pond dries out a little and the algae shrinks back.","talk":"Talk it out: who eats the algae? Follow it up the web.","predictions":[{"species":"snail","answer":"down","why":"Less algae means less food for snails."},{"species":"tadpole","answer":"down","why":"Less algae means less food for tadpoles too."},{"species":"minnow","answer":"down","why":"Fewer snails and tadpoles means less food for minnows."}]},{"id":"P07","level":1,"web":"pond","change":"Rain washes in extra nutrients and the pondweed grows thick.","talk":"Talk it out: who eats pondweed? Follow it up the web.","predictions":[{"species":"tadpole","answer":"up","why":"More pondweed means more food for tadpoles."},{"species":"minnow","answer":"up","why":"More tadpoles means more food for minnows."},{"species":"heron","answer":"up","why":"More minnows means more food for herons."}]},{"id":"P08","level":1,"web":"pond","change":"A heron family moves in and stays all summer.","talk":"Talk it out: who does the heron eat? Who eats them?","predictions":[{"species":"minnow","answer":"down","why":"More herons eat more minnows."},{"species":"dragonfly","answer":"down","why":"More herons eat more nymphs too."},{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."}]},{"id":"P09","level":1,"web":"pond","change":"The tadpoles grow legs and hop away as young frogs.","talk":"Talk it out: who eats tadpoles? Who eats them?","predictions":[{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"dragonfly","answer":"down","why":"Fewer tadpoles and minnows means less food for nymphs."},{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."}]},{"id":"P10","level":1,"web":"pond","change":"Snails have a bumper breeding season.","talk":"Talk it out: what do snails eat? Who eats snails?","predictions":[{"species":"minnow","answer":"up","why":"More snails means more food for minnows."},{"species":"algae","answer":"down","why":"More snails eat more algae."},{"species":"dragonfly","answer":"up","why":"More minnows means more food for nymphs."}]},{"id":"P11","level":1,"web":"pond","change":"Shade from a fallen tree cools the pond and the algae fades.","talk":"Talk it out: who eats the algae? Follow it all the way up.","predictions":[{"species":"tadpole","answer":"down","why":"Less algae means less food for tadpoles."},{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"heron","answer":"down","why":"Fewer minnows means less food for herons."}]},{"id":"P12","level":1,"web":"pond","change":"A visiting heron eats half the minnows.","talk":"Talk it out: what do minnows eat? Who eats minnows?","predictions":[{"species":"snail","answer":"up","why":"Fewer minnows eat fewer snails."},{"species":"tadpole","answer":"up","why":"Fewer minnows eat fewer tadpoles too."},{"species":"dragonfly","answer":"down","why":"Fewer minnows means less food for nymphs."}]},{"id":"P13","level":2,"web":"pond","change":"Pondweed spreads across the whole pond.","talk":"Talk it out: who eats pondweed, and what does pondweed not touch?","predictions":[{"species":"tadpole","answer":"up","why":"More pondweed means more food for tadpoles."},{"species":"algae","answer":"same","why":"Pondweed and algae do not eat each other, so the algae is untouched."},{"species":"dragonfly","answer":"up","why":"More tadpoles means more minnows, and more minnows means more food for nymphs."}]},{"id":"P14","level":2,"web":"pond","change":"A cold winter freezes the top of the pond and many tadpoles do not survive.","talk":"Talk it out: what did the tadpoles eat? Who ate the tadpoles?","predictions":[{"species":"pondweed","answer":"up","why":"Fewer tadpoles eat less pondweed."},{"species":"minnow","answer":"down","why":"Fewer tadpoles means less food for minnows."},{"species":"dragonfly","answer":"down","why":"Fewer tadpoles and minnows means less food for nymphs."}]},{"id":"G01","level":2,"web":"garden","change":"Ladybirds arrive in big numbers.","talk":"Talk it out: what do ladybirds eat? Who eats them?","predictions":[{"species":"aphid","answer":"down","why":"More ladybirds eat more aphids."},{"species":"sparrow","answer":"down","why":"Fewer aphids means less food for sparrows."},{"species":"clover","answer":"up","why":"Fewer aphids eat less clover."}]},{"id":"G02","level":2,"web":"garden","change":"A dry summer makes the clover wilt.","talk":"Talk it out: who eats clover? Follow it up the web.","predictions":[{"species":"aphid","answer":"down","why":"Less clover means less food for aphids."},{"species":"slug","answer":"down","why":"Less clover means less food for slugs too."},{"species":"caterpillar","answer":"down","why":"Less clover means less food for caterpillars too."}]},{"id":"G03","level":2,"web":"garden","change":"A hedgehog family moves into the garden.","talk":"Talk it out: what do hedgehogs eat? Who else eats that?","predictions":[{"species":"slug","answer":"down","why":"More hedgehogs eat more slugs."},{"species":"blackbird","answer":"down","why":"Fewer slugs means less food for blackbirds."},{"species":"clover","answer":"up","why":"Fewer slugs eat less clover."}]},{"id":"G04","level":2,"web":"garden","change":"Sparrows have a big breeding season.","talk":"Talk it out: what do sparrows eat? Who eats them?","predictions":[{"species":"aphid","answer":"down","why":"More sparrows eat more aphids."},{"species":"caterpillar","answer":"down","why":"More sparrows eat more caterpillars too."},{"species":"ladybird","answer":"down","why":"Fewer aphids means less food for ladybirds."}]},{"id":"G05","level":2,"web":"garden","change":"Rain makes the clover grow thick and lush.","talk":"Talk it out: who eats clover? Follow it up the web.","predictions":[{"species":"aphid","answer":"up","why":"More clover means more food for aphids."},{"species":"slug","answer":"up","why":"More clover means more food for slugs too."},{"species":"caterpillar","answer":"up","why":"More clover means more food for caterpillars too."}]},{"id":"G06","level":2,"web":"garden","change":"Blackbirds leave the garden for the winter.","talk":"Talk it out: what did the blackbirds eat? Who eats them?","predictions":[{"species":"slug","answer":"up","why":"With no blackbirds hunting, more slugs survive."},{"species":"caterpillar","answer":"up","why":"With no blackbirds hunting, more caterpillars survive too."},{"species":"hedgehog","answer":"up","why":"More slugs means more food for hedgehogs."}]},{"id":"G07","level":2,"web":"garden","change":"Aphids breed fast in the warm spring.","talk":"Talk it out: what do aphids eat? Who eats aphids?","predictions":[{"species":"ladybird","answer":"up","why":"More aphids means more food for ladybirds."},{"species":"sparrow","answer":"up","why":"More aphids means more food for sparrows."},{"species":"clover","answer":"down","why":"More aphids eat more clover."}]},{"id":"G08","level":2,"web":"garden","change":"The gardener moves the slugs to the compost heap.","talk":"Talk it out: who eats slugs? What did the slugs eat?","predictions":[{"species":"hedgehog","answer":"down","why":"Fewer slugs means less food for hedgehogs."},{"species":"blackbird","answer":"down","why":"Fewer slugs means less food for blackbirds."},{"species":"clover","answer":"up","why":"Fewer slugs eat less clover."}]},{"id":"R01","level":3,"web":"reef","change":"Warm water makes the phytoplankton bloom.","talk":"Talk it out: who eats phytoplankton? Follow it up the reef.","predictions":[{"species":"shrimp","answer":"up","why":"More phytoplankton means more food for shrimp."},{"species":"clownfish","answer":"up","why":"More shrimp means more food for clownfish."},{"species":"octopus","answer":"up","why":"More shrimp and clownfish means more food for octopuses."}]},{"id":"R02","level":3,"web":"reef","change":"A reef shark patrols the reef all month.","talk":"Talk it out: who does the shark eat? Who eats them?","predictions":[{"species":"clownfish","answer":"down","why":"More sharks eat more clownfish."},{"species":"octopus","answer":"down","why":"More sharks eat more octopuses too."},{"species":"turtle","answer":"down","why":"More sharks eat more sea turtles too."}]},{"id":"R03","level":3,"web":"reef","change":"Sea urchins boom after a good year.","talk":"Talk it out: what do urchins eat? Who eats urchins?","predictions":[{"species":"octopus","answer":"up","why":"More urchins means more food for octopuses."},{"species":"seaweed","answer":"down","why":"More urchins eat more seaweed."},{"species":"parrotfish","answer":"down","why":"Less seaweed means less food for parrotfish."}]},{"id":"R04","level":3,"web":"reef","change":"A storm tears away much of the seaweed.","talk":"Talk it out: who eats seaweed? Follow it up the reef.","predictions":[{"species":"parrotfish","answer":"down","why":"Less seaweed means less food for parrotfish."},{"species":"urchin","answer":"down","why":"Less seaweed means less food for urchins too."},{"species":"turtle","answer":"down","why":"Less seaweed means less food for sea turtles too."}]},{"id":"R05","level":3,"web":"reef","change":"Octopuses leave for deeper water.","talk":"Talk it out: what did the octopuses eat? Who ate the octopuses?","predictions":[{"species":"shrimp","answer":"up","why":"With no octopuses hunting, more shrimp survive."},{"species":"clownfish","answer":"up","why":"With no octopuses hunting, more clownfish survive too."},{"species":"urchin","answer":"up","why":"With no octopuses hunting, more urchins survive too."}]},{"id":"R06","level":3,"web":"reef","change":"Clownfish numbers crash after a cold snap.","talk":"Talk it out: what do clownfish eat? Who eats clownfish?","predictions":[{"species":"octopus","answer":"down","why":"Fewer clownfish means less food for octopuses."},{"species":"shark","answer":"down","why":"Fewer clownfish and octopuses means less food for sharks."},{"species":"shrimp","answer":"up","why":"Fewer clownfish eat fewer shrimp."}]},{"id":"R07","level":3,"web":"reef","change":"Sea turtles arrive to graze.","talk":"Talk it out: what do turtles eat? Who eats turtles?","predictions":[{"species":"seaweed","answer":"down","why":"More turtles eat more seaweed."},{"species":"parrotfish","answer":"down","why":"Less seaweed means less food for parrotfish."},{"species":"shark","answer":"up","why":"More turtles means more food for sharks."}]},{"id":"R08","level":3,"web":"reef","change":"Shrimp have a bumper season.","talk":"Talk it out: what do shrimp eat? Who eats shrimp?","predictions":[{"species":"clownfish","answer":"up","why":"More shrimp means more food for clownfish."},{"species":"octopus","answer":"up","why":"More shrimp means more food for octopuses."},{"species":"phytoplankton","answer":"down","why":"More shrimp eat more phytoplankton."}]}];
+var VERSION = "day4";
 var CHANGES_PER_GAME = 6;
-var TOTAL_PER_GAME = ASK_PER_CHANGE * CHANGES_PER_GAME; // 12 at Level 1
-var UNLOCK_SCORE = 9; // 9 or more out of 12 at Level 1 unlocks Level 2
+// Section 2: Level 1 asks 2 per change (12 per game) and 9+ unlocks
+// Level 2; Levels 2 and 3 ask 3 per change (18 per game) and 12+ at
+// Level 2 unlocks Level 3.
+var LEVELS = {
+  1: { web: "pond", ask: 2, total: 12, unlockScore: 9, unlocks: 2,
+       unlockedLine: "Garden Keeper is unlocked. Tap Change web to play the garden web." },
+  2: { web: "garden", ask: 3, total: 18, unlockScore: 12, unlocks: 3,
+       unlockedLine: "Reef Reader is unlocked. Tap Change web to play the reef web." },
+  3: { web: "reef", ask: 3, total: 18, unlockScore: null, unlocks: null, unlockedLine: "" }
+};
+var currentWeb = WEBS.pond;
 
 // --- Persistence: only the three keys in section 10. Every access is
 // guarded so the game still plays with storage cleared or blocked. ---
@@ -328,24 +364,28 @@ function renderHome() {
     l2.classList.remove("locked");
     document.getElementById("card-l2-title").textContent = "Garden Keeper - unlocked";
     document.getElementById("card-l2-text").textContent =
-      "Level 2 - the garden web is still growing. It arrives with the next build.";
+      "Level 2 - the garden web, eight creatures, three guesses per change.";
+    document.getElementById("btn-l2").hidden = false;
   } else {
     l2.classList.add("locked");
     document.getElementById("card-l2-title").textContent = "Garden Keeper - locked";
     document.getElementById("card-l2-text").textContent =
       "Level 2 - the garden web. Score 9 or more out of 12 at Pond Watcher to unlock it.";
+    document.getElementById("btn-l2").hidden = true;
   }
   var l3 = document.getElementById("card-l3");
   if (unlocked >= 3) {
     l3.classList.remove("locked");
     document.getElementById("card-l3-title").textContent = "Reef Reader - unlocked";
     document.getElementById("card-l3-text").textContent =
-      "Level 3 - the reef web is still growing. It arrives with the next build.";
+      "Level 3 - the reef web, nine creatures, three guesses per change.";
+    document.getElementById("btn-l3").hidden = false;
   } else {
     l3.classList.add("locked");
     document.getElementById("card-l3-title").textContent = "Reef Reader - locked";
     document.getElementById("card-l3-text").textContent =
       "Level 3 - the reef web. Score 12 or more out of 18 at Garden Keeper to unlock it.";
+    document.getElementById("btn-l3").hidden = true;
   }
 }
 
@@ -356,10 +396,18 @@ function show(id){
   if (id === "screen-web") { requestAnimationFrame(drawArrows); }
 }
 
-function buildWeb(){
+function buildWeb(webId){
+  currentWeb = WEBS[webId] || WEBS.pond;
   var web = document.getElementById("web");
-  var i, sp, disc, nm;
-  // Bubbles rise slowly from the pond floor.
+  web.className = "web" + (currentWeb.id === "pond" ? "" : " " + currentWeb.id);
+  document.getElementById("web-title").textContent = currentWeb.name;
+  document.getElementById("blurb").textContent =
+    "Tap a creature in " + currentWeb.name.toLowerCase() + " to meet it.";
+  // Clear the previous web, keeping the arrows svg.
+  var svg = document.getElementById("arrows");
+  while (web.firstChild) { web.removeChild(web.firstChild); }
+  web.appendChild(svg);
+  // Bubbles (pond and reef) or drifting pollen (garden) - same slow rise.
   var bubbles = [[8,10,0],[22,7,3],[38,12,6],[55,8,1.5],[70,11,4.5],[86,7,7.5],[93,10,2.5]];
   bubbles.forEach(function(b){
     var d = document.createElement("div");
@@ -369,8 +417,8 @@ function buildWeb(){
     d.style.animationDelay = b[2] + "s";
     web.appendChild(d);
   });
-  POND.species.forEach(function(s, idx){
-    sp = document.createElement("button");
+  currentWeb.species.forEach(function(s, idx){
+    var sp = document.createElement("button");
     sp.type = "button";
     sp.className = "sp";
     sp.id = "sp-" + s.id;
@@ -378,10 +426,10 @@ function buildWeb(){
     sp.style.top = s.top + "%";
     sp.style.animationDelay = (idx * 0.45) + "s";
     sp.setAttribute("aria-label", s.name + ". " + s.blurb);
-    disc = document.createElement("span");
+    var disc = document.createElement("span");
     disc.className = "disc";
     disc.textContent = s.emoji;
-    nm = document.createElement("span");
+    var nm = document.createElement("span");
     nm.className = "nm";
     nm.textContent = s.name;
     sp.appendChild(disc); sp.appendChild(nm);
@@ -418,10 +466,10 @@ function drawArrows(){
   mp.setAttribute("fill", "#D9E8E4");
   marker.appendChild(mp); defs.appendChild(marker); svg.appendChild(defs);
   var byId = {};
-  POND.species.forEach(function(s){ byId[s.id] = s; });
+  currentWeb.species.forEach(function(s){ byId[s.id] = s; });
   // Edges run from food to eater: a species' eats list names its food,
   // so each entry yields one arrow food -> this species.
-  POND.species.forEach(function(eater){
+  currentWeb.species.forEach(function(eater){
     (eater.eats || []).forEach(function(foodId){
       var food = byId[foodId];
       var a = document.getElementById("sp-" + food.id);
@@ -468,9 +516,13 @@ function drawArrows(){
         var vx = dx * 0.7 - s * 26, vy = dy;
         var vl = Math.sqrt(vx * vx + vy * vy);
         x1 = ax + (vx / vl) * (r1 + 2); y1 = ay + (vy / vl) * (r1 + 2);
-        x2 = bx + s * (r2 + 3) * 0.8; y2 = by + (r2 + 3) * 0.6;
-        c1x = (x1 + x2) / 2 + s * 18; c1y = y1 + (y2 - y1) * 0.3;
-        c2x = x2 + s * (r2 + 14); c2y = y2 + (r2 + 16);
+        // Arrive at the side of the disc and approach from just below
+        // that side, so the shaft crosses the label band in the gap
+        // between label texts. The wider Day 2 bow struck neighbouring
+        // labels in the garden and reef 4-across bands.
+        x2 = bx + s * (r2 + 8); y2 = by + (r2 + 8) * 0.25;
+        c1x = (x1 + x2) / 2 + s * 10; c1y = y1 + (y2 - y1) * 0.3;
+        c2x = x2 + s * 2; c2y = y2 + r2 + 32;
       }
       var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("d", "M" + x1.toFixed(1) + "," + y1.toFixed(1) +
@@ -496,7 +548,7 @@ var ANSWER_WORD = { up: "Up", down: "Down", same: "Stays the same" };
 
 function speciesById(id) {
   var found = null;
-  POND.species.forEach(function(s){ if (s.id === id) { found = s; } });
+  currentWeb.species.forEach(function(s){ if (s.id === id) { found = s; } });
   return found;
 }
 
@@ -509,9 +561,16 @@ function shuffled(list) {
   return out;
 }
 
-function startGame() {
+function startGame(level) {
+  // Play (no argument) starts Level 1, as it always has; the level
+  // cards start their own web. A locked level can never be started.
+  var lv = LEVELS[level] ? level : 1;
+  if (lv > unlockedLevel()) { lv = 1; }
+  var pool = CHANGES.filter(function(c){ return c.web === LEVELS[lv].web; });
+  buildWeb(LEVELS[lv].web);
   game = {
-    order: shuffled(CHANGES).slice(0, CHANGES_PER_GAME),
+    level: lv,
+    order: shuffled(pool).slice(0, CHANGES_PER_GAME),
     index: 0,
     picks: {},
     phase: "predict",
@@ -519,11 +578,12 @@ function startGame() {
     newUnlock: false
   };
   show("screen-web");
+  drawArrows();
   renderChange();
 }
 
 function currentChange() { return game.order[game.index]; }
-function askedPredictions() { return currentChange().predictions.slice(0, ASK_PER_CHANGE); }
+function askedPredictions() { return currentChange().predictions.slice(0, LEVELS[game.level].ask); }
 
 function renderChange() {
   var change = currentChange();
@@ -646,28 +706,28 @@ function nextChange() {
     renderChange();
   } else {
     game.phase = "done";
+    var cfg = LEVELS[game.level];
     // Best score never drops; unlocks are permanent and never lock
     // backwards. A low score changes nothing that was earned.
     var best = bestScores();
-    if (typeof best["1"] !== "number" || game.score > best["1"]) {
-      best["1"] = game.score;
+    var key = String(game.level);
+    if (typeof best[key] !== "number" || game.score > best[key]) {
+      best[key] = game.score;
       storeSet("foodweb.best", JSON.stringify(best));
     }
-    if (game.score >= UNLOCK_SCORE && unlockedLevel() < 2) {
-      storeSet("foodweb.unlocked", "2");
+    if (cfg.unlocks && game.score >= cfg.unlockScore && unlockedLevel() < cfg.unlocks) {
+      storeSet("foodweb.unlocked", String(cfg.unlocks));
       game.newUnlock = true;
     }
     renderHome();
     document.getElementById("done-score").textContent =
-      "You got " + game.score + " out of " + TOTAL_PER_GAME + " right.";
-    document.getElementById("done-gentle").textContent = game.score * 2 < TOTAL_PER_GAME
+      "You got " + game.score + " out of " + cfg.total + " right.";
+    document.getElementById("done-gentle").textContent = game.score * 2 < cfg.total
       ? "The pond won this one. Play again and see if you can out-think it."
       : "Nice thinking - the pond nearly had you there.";
     var unlockLine = document.getElementById("done-unlock");
     unlockLine.hidden = !game.newUnlock;
-    unlockLine.textContent = game.newUnlock
-      ? "Garden Keeper is unlocked. The garden web is still growing and arrives with the next build."
-      : "";
+    unlockLine.textContent = game.newUnlock ? cfg.unlockedLine : "";
     document.getElementById("btn-next").hidden = true;
     document.getElementById("done-panel").hidden = false;
     document.getElementById("btn-again").hidden = false;
@@ -678,15 +738,20 @@ function nextChange() {
 
 document.getElementById("btn-see").addEventListener("click", reveal);
 document.getElementById("btn-next").addEventListener("click", nextChange);
-document.getElementById("btn-again").addEventListener("click", startGame);
+document.getElementById("btn-again").addEventListener("click", function(){
+  startGame(game ? game.level : 1);
+});
+document.getElementById("btn-l1").addEventListener("click", function(){ startGame(1); });
+document.getElementById("btn-l2").addEventListener("click", function(){ startGame(2); });
+document.getElementById("btn-l3").addEventListener("click", function(){ startGame(3); });
 
-document.getElementById("btn-play").addEventListener("click", startGame);
+document.getElementById("btn-play").addEventListener("click", function(){ startGame(1); });
 document.getElementById("btn-change-web").addEventListener("click", function(){ renderHome(); show("screen-home"); });
 document.getElementById("btn-howto").addEventListener("click", function(){
   storeSet("foodweb.seenHowTo", "1");
   show("screen-howto");
 });
-document.getElementById("btn-howto-play").addEventListener("click", startGame);
+document.getElementById("btn-howto-play").addEventListener("click", function(){ startGame(1); });
 document.getElementById("btn-howto-back").addEventListener("click", function(){ renderHome(); show("screen-home"); });
 document.getElementById("btn-web-back").addEventListener("click", function(){ renderHome(); show("screen-home"); });
 
@@ -698,23 +763,24 @@ window.addEventListener("resize", function(){
   }, 150);
 });
 
-if (POND && POND.species && CHANGES && CHANGES.length) {
-  buildWeb();
+if (WEBS && WEBS.pond.species && CHANGES && CHANGES.length === 30) {
+  buildWeb("pond");
   renderHome();
   if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function(){ drawArrows(); }); }
 } else {
   document.getElementById("blurb").textContent = "The pond data did not load.";
 }
-window.__fw = { version: VERSION, pond: POND, changes: CHANGES,
-  drawArrows: drawArrows, show: show, startGame: startGame,
+window.__fw = { version: VERSION, webs: WEBS, pond: WEBS.pond, changes: CHANGES,
+  levels: LEVELS, drawArrows: drawArrows, show: show, startGame: startGame,
   gameState: function(){
     if (!game) { return null; }
-    return { phase: game.phase, index: game.index,
+    return { phase: game.phase, level: game.level, web: LEVELS[game.level].web,
+      index: game.index,
       order: game.order.map(function(c){ return c.id; }),
       current: currentChange().id,
       asked: askedPredictions().map(function(p){ return p.species; }),
       picks: Object.assign({}, game.picks),
-      score: game.score, total: TOTAL_PER_GAME };
+      score: game.score, total: LEVELS[game.level].total };
   } };
 </script>
 </body>
