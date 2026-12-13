@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River Rescue</title>
+<style>
+  :root{
+    --river:#7FB5D5; --wash:#BFD9E8; --deep:#4A7FA5;
+    --peach:#F6C89F; --apricot:#E8A87C;
+    --leaf:#8FBC94; --moss:#6A9A6E;
+    --cream:#FBF6EC; --bark:#7A5C48; --gentle-red:#D96C5F;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:linear-gradient(180deg,var(--peach) 0,var(--cream) 340px,var(--cream) 100%);
+    color:var(--bark);
+    font-family:ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,-apple-system,sans-serif;
+    font-size:17px; line-height:1.45;
+    min-height:100vh;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:18px 16px 34px}
+  .screen{display:none}
+  .screen.active{display:block;animation:fadeIn .45s ease}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  h1,h2,h3{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;color:var(--bark);margin:0}
+  button{font-family:inherit;cursor:pointer}
+  button:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+
+  /* ---------- Home ---------- */
+  .home-card{
+    background:var(--cream);border-radius:28px;padding:30px 28px 24px;
+    box-shadow:0 10px 34px rgba(122,92,72,.18);text-align:center;position:relative;overflow:hidden;
+  }
+  .home-sun{
+    position:absolute;top:-34px;right:-24px;width:130px;height:130px;border-radius:50%;
+    background:radial-gradient(circle,var(--peach) 0,var(--apricot) 78%);opacity:.85;
+  }
+  .home-river{
+    height:26px;border-radius:999px;margin:18px auto 4px;max-width:560px;
+    background:linear-gradient(90deg,var(--wash),var(--river) 45%,var(--wash));
+    box-shadow:inset 0 -5px 0 rgba(74,127,165,.35);
+  }
+  .title{font-size:56px;letter-spacing:.5px;transform:rotate(-1.2deg);position:relative}
+  .subtitle{font-size:21px;font-style:italic;margin:8px 0 0}
+  .story{max-width:620px;margin:16px auto 0;font-size:18px}
+  .what{max-width:620px;margin:10px auto 0}
+  .honest{max-width:620px;margin:12px auto 0;font-style:italic;color:var(--deep)}
+  .btn{
+    border:none;border-radius:999px;min-height:52px;min-width:52px;padding:12px 26px;
+    font-size:18px;font-weight:700;color:var(--bark);background:var(--wash);
+    box-shadow:0 4px 14px rgba(122,92,72,.20);
+    transition:transform .18s ease,background .18s ease;
+  }
+  .btn-primary{background:var(--apricot);font-size:22px;padding:14px 46px}
+  .btn-row{background:var(--deep);color:var(--cream);font-size:22px;padding:14px 44px}
+  .btn-small{font-size:16px;min-height:48px;padding:10px 20px;background:var(--cream);
+    box-shadow:0 3px 10px rgba(122,92,72,.16),inset 0 0 0 2px var(--wash)}
+  @media (hover:hover){
+    .btn:hover{transform:translateY(-2px)}
+    .btn-primary:hover{background:var(--peach)}
+    .btn-row:hover{background:var(--river)}
+    .btn-small:hover{background:var(--wash)}
+    .char:hover{background:rgba(251,246,236,.75)}
+    .level-card button:hover{transform:translateY(-2px)}
+  }
+  .play-row{margin:22px 0 6px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .choose{font-size:19px;font-weight:700;margin:22px 0 12px}
+  .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;text-align:center}
+  .level-card{
+    background:linear-gradient(180deg,var(--cream),var(--wash));border-radius:22px;
+    padding:18px 14px 16px;box-shadow:0 6px 20px rgba(122,92,72,.14);
+    display:flex;flex-direction:column;gap:8px;align-items:center;
+  }
+  .level-card h3{font-size:20px}
+  .level-emoji{font-size:40px;line-height:1.15}
+  .level-progress{font-size:15px;margin:0}
+  .locked-line{font-size:15px;margin:0;font-style:italic}
+  .level-card button{margin-top:auto}
+  .footer{margin:24px auto 0;max-width:620px;font-size:15px;font-style:italic}
+
+  /* ---------- Intro / end ---------- */
+  .card{
+    background:var(--cream);border-radius:28px;padding:30px 28px;
+    box-shadow:0 10px 34px rgba(122,92,72,.18);text-align:center;position:relative;overflow:hidden;
+  }
+  .card h2{font-size:34px;transform:rotate(-.8deg)}
+  .intro-cast{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:20px 0 6px}
+  .cast-member{display:flex;flex-direction:column;align-items:center;min-width:72px}
+  .cast-member .face{font-size:52px;line-height:1.2}
+  .cast-member .nm{font-size:15px;font-weight:700}
+  .intro-story{font-size:19px;max-width:600px;margin:14px auto 0}
+  .rules-note{
+    background:var(--cream);border-radius:18px;padding:12px 18px;margin:18px auto 0;max-width:600px;
+    box-shadow:0 4px 14px rgba(122,92,72,.14),inset 0 0 0 2px var(--peach);
+    transform:rotate(-.4deg);
+  }
+  .rules-note .rules-head{font-weight:700;margin:0 0 6px}
+  .pair-line{margin:4px 0;font-size:17px}
+  .pair-faces{position:relative;display:inline-block;padding:0 2px;font-size:24px;line-height:1.25;vertical-align:-4px}
+  .pair-faces::after{
+    content:"";position:absolute;left:-2px;right:-2px;top:52%;height:3px;border-radius:3px;
+    background:var(--gentle-red);transform:rotate(-7deg);opacity:.9;
+  }
+  .card-actions{margin-top:24px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .end-big{font-size:30px;font-weight:700;margin:16px 0 0}
+  .end-line{font-size:19px;margin:10px auto 0;max-width:560px}
+  .end-cast{font-size:46px;letter-spacing:8px;margin-top:14px}
+
+  /* ---------- Puzzle ---------- */
+  .puzzle-head{
+    display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between;
+    background:var(--cream);border-radius:20px;padding:12px 20px;
+    box-shadow:0 5px 18px rgba(122,92,72,.14);
+  }
+  .puzzle-head h2{font-size:24px}
+  .head-stats{display:flex;gap:18px;flex-wrap:wrap;font-size:16px}
+  .turn{font-weight:700;color:var(--deep)}
+  .moves{font-weight:700}
+  .puzzle-rules{margin-top:12px;text-align:center}
+  .puzzle-rules .pair-line{display:inline-block;margin:2px 12px}
+  .scene{
+    position:relative;margin-top:12px;border-radius:26px;overflow:hidden;padding-top:42px;
+    box-shadow:0 10px 30px rgba(122,92,72,.20);
+    background:linear-gradient(180deg,var(--peach) 0,var(--wash) 30%,var(--river) 52%,var(--wash) 74%,var(--leaf) 100%);
+  }
+  .sun{
+    position:absolute;top:6px;right:24px;width:54px;height:54px;border-radius:50%;z-index:1;
+    background:radial-gradient(circle,var(--peach) 0,var(--apricot) 80%);
+    box-shadow:0 0 34px rgba(246,200,159,.95);
+  }
+  .sun.pulse{animation:sunPulse 2.2s ease-in-out infinite}
+  @keyframes sunPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+  .cloud{
+    position:absolute;z-index:1;background:var(--cream);opacity:.75;border-radius:999px;height:22px;
+  }
+  .bank{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;
+    padding:10px 12px 8px;min-height:122px}
+  .bank-top{
+    background:radial-gradient(120% 150% at 50% -30%,var(--leaf) 62%,var(--moss) 100%);
+    border-radius:50% 50% 50% 50%/30px 30px 34px 34px;
+  }
+  .bank-bottom{
+    background:radial-gradient(120% 150% at 50% 130%,var(--leaf) 62%,var(--moss) 100%);
+    border-radius:50% 50% 0 0/34px 34px 0 0;align-items:flex-start;padding-top:16px;
+  }
+  .tuft{position:absolute;color:var(--moss);font-size:20px;z-index:1;pointer-events:none}
+  .slots{display:flex;justify-content:center;gap:6px;width:100%;max-width:560px}
+  .slot{flex:1 1 0;min-width:0;display:flex;justify-content:center}
+  .slot-empty{width:100%;max-width:92px;min-height:86px}
+  .char{
+    border:none;background:transparent;border-radius:18px;padding:4px 2px 5px;
+    min-width:56px;min-height:86px;width:100%;max-width:92px;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;
+    color:var(--bark);transition:background .18s ease;
+  }
+  .char .face{font-size:50px;line-height:1.18;display:block}
+  .char .nm{font-size:15px;font-weight:700;white-space:nowrap;line-height:1.25}
+  .char.boarded{background:rgba(251,246,236,.9);box-shadow:0 4px 12px rgba(122,92,72,.22)}
+  .char.hop{animation:hop .45s ease}
+  @keyframes hop{0%{transform:translateY(0) scale(1,1)}35%{transform:translateY(-16px) scale(.96,1.05)}
+    70%{transform:translateY(0) scale(1.05,.94)}100%{transform:translateY(0) scale(1,1)}}
+  .char.wiggle{animation:wiggle .8s ease}
+  @keyframes wiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-6deg)}45%{transform:rotate(6deg)}
+    70%{transform:rotate(-4deg)}88%{transform:rotate(3deg)}}
+  .char.tiny-shake{animation:tinyShake .4s ease}
+  @keyframes tinyShake{0%,100%{transform:translateX(0)}30%{transform:translateX(-4px)}65%{transform:translateX(4px)}}
+  .char.happy{animation:happyBounce 1s ease-in-out infinite}
+  @keyframes happyBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-13px)}}
+  .river{position:relative;z-index:2;height:148px;
+    background:linear-gradient(180deg,var(--river),var(--wash) 55%,var(--river));
+    box-shadow:inset 0 6px 0 rgba(74,127,165,.45),inset 0 -6px 0 rgba(74,127,165,.45);
+  }
+  .sparkle{position:absolute;color:var(--wash);font-size:18px;opacity:.9;pointer-events:none}
+  .bank-label{
+    position:absolute;left:12px;z-index:3;background:rgba(251,246,236,.88);border-radius:999px;
+    padding:3px 12px;font-size:14px;font-weight:700;
+  }
+  .bank-label.top{top:8px}
+  .bank-label.bottom{bottom:8px}
+  .boat-wrap{
+    position:absolute;left:50%;z-index:4;width:178px;margin-left:-89px;
+    transition:top 1.2s ease-in-out;
+  }
+  .boat-wrap.at-left{top:0}
+  .boat-wrap.at-right{top:42px}
+  .boat-bob{animation:bob 2.8s ease-in-out infinite;text-align:center}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-.7deg)}50%{transform:translateY(4px) rotate(.7deg)}}
+  .canopy{
+    width:118px;height:18px;margin:0 auto;border-radius:999px 999px 8px 8px;
+    background:repeating-linear-gradient(90deg,var(--apricot) 0 15px,var(--cream) 15px 30px);
+    box-shadow:0 3px 8px rgba(122,92,72,.25);
+  }
+  .boat-crew{display:flex;justify-content:center;align-items:flex-end;gap:2px;margin-top:-4px}
+  .ferryman{display:flex;flex-direction:column;align-items:center;min-width:62px;margin-bottom:8px}
+  .ferryman .face{font-size:40px;line-height:1.18}
+  .ferryman .nm{font-size:14px;font-weight:700;white-space:nowrap}
+  .seat-empty{
+    width:72px;min-height:66px;border-radius:16px;margin-bottom:8px;white-space:nowrap;
+    box-shadow:inset 0 0 0 3px rgba(251,246,236,.75);
+    display:flex;align-items:center;justify-content:center;
+    color:var(--cream);font-size:14px;font-weight:700;
+  }
+  .boat-crew .char{min-height:70px;max-width:78px;margin-bottom:8px}
+  .boat-crew .char .face{font-size:34px}
+  .hull{
+    width:172px;height:30px;margin:-4px auto 0;
+    background:linear-gradient(180deg,var(--bark),var(--bark));
+    border-radius:8px 8px 70px 70px/8px 8px 34px 34px;
+    box-shadow:0 6px 12px rgba(74,127,165,.45),inset 0 7px 0 var(--apricot);
+  }
+  .message{
+    min-height:56px;margin-top:12px;background:var(--cream);border-radius:18px;
+    padding:12px 20px;text-align:center;font-size:18px;
+    box-shadow:0 4px 14px rgba(122,92,72,.13);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .message.uh-oh{color:var(--gentle-red);font-weight:700}
+  .controls{margin-top:14px;display:flex;flex-direction:column;gap:12px;align-items:center}
+  .controls .row-main{display:flex;justify-content:center}
+  .controls .row-tools{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .solved-overlay{
+    position:absolute;inset:0;z-index:8;display:none;align-items:center;justify-content:center;
+    background:rgba(251,246,236,.55);padding:18px;
+  }
+  .solved-overlay.show{display:flex}
+  .solved-card{
+    background:var(--cream);border-radius:26px;padding:28px 34px;text-align:center;max-width:460px;
+    box-shadow:0 14px 40px rgba(122,92,72,.28);animation:fadeIn .5s ease;
+  }
+  .solved-card h2{font-size:36px}
+  .solved-warm{font-size:20px;margin:12px 0 0}
+  .solved-par{font-size:18px;margin:6px 0 0;color:var(--deep);font-weight:700}
+  .solved-card .btn{margin-top:20px}
+
+  @media (max-width:640px){
+    .wrap{padding:12px 10px 26px}
+    .title{font-size:42px}
+    .levels{grid-template-columns:1fr}
+    .home-card,.card{padding:24px 16px 20px}
+    .card h2{font-size:28px}
+    .puzzle-head h2{font-size:20px}
+    .bank{min-height:100px;padding:6px 4px 4px}
+    .char{min-width:52px;min-height:76px;padding:3px 0 4px}
+    .char .face{font-size:38px}
+    .char .nm{font-size:14px}
+    .slot-empty{min-height:76px}
+    .river{height:132px}
+    .boat-wrap.at-right{top:32px}
+    .ferryman .face{font-size:34px}
+    .boat-crew .char .face{font-size:34px}
+    .message{font-size:17px;min-height:48px;padding:8px 14px}
+    .puzzle-head{padding:10px 14px}
+    .rules-note{padding:8px 12px}
+    .puzzle-rules .pair-line{font-size:15px;margin:2px 4px}
+    .pair-faces{font-size:20px}
+    .bank-label{padding:2px 9px}
+    .scene{padding-top:28px}
+    .sun{width:40px;height:40px;top:4px;right:16px}
+    .seat-empty{min-height:58px;width:66px}
+    .boat-crew .char{min-height:62px}
+    .canopy{height:14px}
+    .hull{height:26px}
+    .btn-row{font-size:20px;padding:13px 36px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .screen.active,.boat-bob,.char.happy,.sun.pulse,.solved-card{animation:none}
+    .boat-wrap{transition:top .01s linear}
+    .char.hop,.char.wiggle,.char.tiny-shake{animation-duration:.01s}
+    .btn{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Home -->
+  <section class="screen" id="screen-home" aria-label="Home">
+    <div class="home-card">
+      <div class="home-sun" aria-hidden="true"></div>
+      <h1 class="title" id="home-title" tabindex="-1">River Rescue</h1>
+      <p class="subtitle">A gentle puzzle game about getting everyone across the river.</p>
+      <div class="home-river" aria-hidden="true"></div>
+      <p class="story">The ferryman has a little boat, and a whole crowd of animals to carry across. Some of them cannot be left alone together - so who rides first?</p>
+      <p class="what">Tap who rides in the boat, then tap Row across. Plan a few moves ahead, and get everyone safely to the far bank.</p>
+      <p class="honest">A quiet game for thinking a few moves ahead, one river at a time.</p>
+      <div class="play-row">
+        <button class="btn btn-primary" id="btn-play" type="button">Play</button>
+        <button class="btn" id="btn-continue" type="button" hidden>Continue your puzzle</button>
+      </div>
+      <p class="choose">Choose your river:</p>
+      <div class="levels" id="level-cards"></div>
+      <p class="footer">No timers, no scores to beat - just the river, the boat, and a puzzle to solve together.</p>
+    </div>
+  </section>
+
+  <!-- Puzzle intro -->
+  <section class="screen" id="screen-intro" aria-label="Puzzle introduction">
+    <div class="card">
+      <h2 id="intro-title" tabindex="-1"></h2>
+      <div class="intro-cast" id="intro-cast"></div>
+      <p class="intro-story" id="intro-story"></p>
+      <div class="rules-note" id="intro-rules"></div>
+      <p class="intro-story" id="intro-again" hidden>You have solved this one before - play it again any way you like.</p>
+      <div class="card-actions">
+        <button class="btn btn-primary" id="btn-lets-go" type="button">Let's go</button>
+        <button class="btn btn-small" id="btn-intro-home" type="button">Home</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Puzzle -->
+  <section class="screen" id="screen-puzzle" aria-label="Puzzle">
+    <div class="puzzle-head">
+      <h2 id="puzzle-title" tabindex="-1"></h2>
+      <div class="head-stats">
+        <span id="puzzle-count"></span>
+        <span class="moves" id="moves-count">Moves: 0</span>
+        <span class="turn" id="turn-line"></span>
+      </div>
+    </div>
+    <div class="rules-note puzzle-rules" id="puzzle-rules"></div>
+    <div class="scene" id="scene">
+      <div class="sun" id="sun" aria-hidden="true"></div>
+      <div class="cloud" style="top:14px;left:8%;width:92px" aria-hidden="true"></div>
+      <div class="cloud" style="top:30px;left:26%;width:64px" aria-hidden="true"></div>
+      <div class="bank bank-top" id="bank-left">
+        <span class="tuft" style="left:6%;bottom:14px" aria-hidden="true">🌿</span>
+        <span class="tuft" style="right:7%;bottom:22px" aria-hidden="true">🌼</span>
+        <div class="slots" id="slots-left"></div>
+      </div>
+      <div class="river" id="river">
+        <span class="bank-label top">Starting bank</span>
+        <span class="bank-label bottom">Far bank</span>
+        <span class="sparkle" style="left:16%;top:34%" aria-hidden="true">✦</span>
+        <span class="sparkle" style="right:14%;top:58%" aria-hidden="true">✦</span>
+        <span class="sparkle" style="left:30%;top:70%" aria-hidden="true">✦</span>
+        <span class="sparkle" style="right:30%;top:22%" aria-hidden="true">✦</span>
+        <div class="boat-wrap at-left" id="boat-wrap">
+          <div class="boat-bob">
+            <div class="canopy" aria-hidden="true"></div>
+            <div class="boat-crew" id="boat-crew"></div>
+            <div class="hull" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+      <div class="bank bank-bottom" id="bank-right">
+        <span class="tuft" style="left:8%;top:20px" aria-hidden="true">🌼</span>
+        <span class="tuft" style="right:6%;top:14px" aria-hidden="true">🌿</span>
+        <div class="slots" id="slots-right"></div>
+      </div>
+      <div class="solved-overlay" id="solved-overlay">
+        <div class="solved-card" role="dialog" aria-label="Puzzle solved">
+          <h2 id="solved-title" tabindex="-1">Everyone's across!</h2>
+          <p class="solved-warm" id="solved-warm"></p>
+          <p class="solved-par" id="solved-par"></p>
+          <button class="btn btn-primary" id="btn-next-puzzle" type="button">Next puzzle</button>
+        </div>
+      </div>
+    </div>
+    <div class="message" id="message" aria-live="polite"></div>
+    <div class="controls">
+      <div class="row-main">
+        <button class="btn btn-row" id="btn-row" type="button">Row across</button>
+      </div>
+      <div class="row-tools">
+        <button class="btn btn-small" id="btn-undo" type="button">Undo</button>
+        <button class="btn btn-small" id="btn-restart" type="button">Restart puzzle</button>
+        <button class="btn btn-small" id="btn-talk" type="button">Talk it out</button>
+        <button class="btn btn-small" id="btn-hint" type="button">Hint</button>
+        <button class="btn btn-small" id="btn-puzzle-home" type="button">Home</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- End of level -->
+  <section class="screen" id="screen-end" aria-label="End of level">
+    <div class="card">
+      <div class="home-sun" aria-hidden="true"></div>
+      <h2 id="end-title" tabindex="-1"></h2>
+      <div class="end-cast" id="end-cast" aria-hidden="true"></div>
+      <p class="end-big">3 of 3 puzzles solved</p>
+      <p class="end-line" id="end-total"></p>
+      <p class="end-line">The river is quiet, and everyone is safely across. Nicely planned, the two of you.</p>
+      <p class="end-line" id="end-unlock" hidden></p>
+      <div class="card-actions">
+        <button class="btn btn-primary" id="btn-play-again" type="button">Play again</button>
+        <button class="btn btn-primary" id="btn-next-level" type="button" hidden>Try the next level</button>
+        <button class="btn btn-small" id="btn-end-home" type="button">Home</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script>
+"use strict";
+/* River Rescue - a gentle river-crossing puzzle game.
+   The boat holds the ferryman plus one passenger. Some pairs cannot
+   be left alone together on a bank without the ferryman. */
+
+// PUZZLES-BEGIN
+const PUZZLES = [
+  {"id":"RR-1-1","level":1,"title":"The Fox, the Chicken and the Grain",
+   "story":"The fox, the chicken and the grain all need to cross, but some of them cannot be left alone together.",
+   "characters":[{"emoji":"🦊","name":"Fox"},{"emoji":"🐔","name":"Chicken"},{"emoji":"🌾","name":"Grain"}],
+   "boat_capacity":1,"forbidden_pairs":[["Fox","Chicken"],["Chicken","Grain"]],
+   "starting_bank":"left","par_moves":7,"hint":"Who is in the middle of both rules?"},
+  {"id":"RR-1-2","level":1,"title":"The Wolf, the Goat and the Cabbage",
+   "story":"The wolf, the goat and the cabbage all need to cross, but some of them cannot be left alone together.",
+   "characters":[{"emoji":"🐺","name":"Wolf"},{"emoji":"🐐","name":"Goat"},{"emoji":"🥬","name":"Cabbage"}],
+   "boat_capacity":1,"forbidden_pairs":[["Wolf","Goat"],["Goat","Cabbage"]],
+   "starting_bank":"left","par_moves":7,"hint":"Who is in the middle of both rules?"},
+  {"id":"RR-1-3","level":1,"title":"The Cat, the Mouse and the Cheese",
+   "story":"The cat, the mouse and the cheese all need to cross, but some of them cannot be left alone together.",
+   "characters":[{"emoji":"🐱","name":"Cat"},{"emoji":"🐭","name":"Mouse"},{"emoji":"🧀","name":"Cheese"}],
+   "boat_capacity":1,"forbidden_pairs":[["Cat","Mouse"],["Mouse","Cheese"]],
+   "starting_bank":"left","par_moves":7,"hint":"Who is in the middle of both rules?"},
+  {"id":"RR-2-1","level":2,"title":"The Fox and the Two Birds",
+   "story":"The fox cannot be trusted alone with either bird, and the grain needs carrying too.",
+   "characters":[{"emoji":"🦊","name":"Fox"},{"emoji":"🐔","name":"Chicken"},{"emoji":"🦆","name":"Duck"},{"emoji":"🌾","name":"Grain"}],
+   "boat_capacity":1,"forbidden_pairs":[["Fox","Chicken"],["Fox","Duck"]],
+   "starting_bank":"left","par_moves":9,"hint":"What if the fox crossed first?"},
+  {"id":"RR-2-2","level":2,"title":"The Owl at Dusk",
+   "story":"The owl cannot be left alone with the mouse or the vole, and the acorn needs carrying too.",
+   "characters":[{"emoji":"🦉","name":"Owl"},{"emoji":"🐭","name":"Mouse"},{"emoji":"🐀","name":"Vole"},{"emoji":"🌰","name":"Acorn"}],
+   "boat_capacity":1,"forbidden_pairs":[["Owl","Mouse"],["Owl","Vole"]],
+   "starting_bank":"left","par_moves":9,"hint":"What if the owl crossed first?"},
+  {"id":"RR-2-3","level":2,"title":"The Lion's Lunch",
+   "story":"The lion cannot be left alone with the zebra or the antelope, and the grass needs carrying too.",
+   "characters":[{"emoji":"🦁","name":"Lion"},{"emoji":"🦓","name":"Zebra"},{"emoji":"🦌","name":"Antelope"},{"emoji":"🌿","name":"Grass"}],
+   "boat_capacity":1,"forbidden_pairs":[["Lion","Zebra"],["Lion","Antelope"]],
+   "starting_bank":"left","par_moves":9,"hint":"What if the lion crossed first?"},
+  {"id":"RR-3-1","level":3,"title":"The Tortoise Tags Along",
+   "story":"The usual crowd needs to cross - and a tortoise has joined the queue.",
+   "characters":[{"emoji":"🦊","name":"Fox"},{"emoji":"🐔","name":"Chicken"},{"emoji":"🌾","name":"Grain"},{"emoji":"🐢","name":"Tortoise"}],
+   "boat_capacity":1,"forbidden_pairs":[["Fox","Chicken"],["Chicken","Grain"]],
+   "starting_bank":"left","par_moves":9,"hint":"Who is safe with everyone, once the chain is broken?"},
+  {"id":"RR-3-2","level":3,"title":"The Duckling Tags Along",
+   "story":"The usual crowd needs to cross - and a duckling has joined the queue.",
+   "characters":[{"emoji":"🐺","name":"Wolf"},{"emoji":"🐐","name":"Goat"},{"emoji":"🥬","name":"Cabbage"},{"emoji":"🐤","name":"Duckling"}],
+   "boat_capacity":1,"forbidden_pairs":[["Wolf","Goat"],["Goat","Cabbage"]],
+   "starting_bank":"left","par_moves":9,"hint":"Who is safe with everyone, once the chain is broken?"},
+  {"id":"RR-3-3","level":3,"title":"Two Extra Friends",
+   "story":"Two extra friends have joined the queue, and everyone still needs to cross.",
+   "characters":[{"emoji":"🦊","name":"Fox"},{"emoji":"🐔","name":"Chicken"},{"emoji":"🌾","name":"Grain"},{"emoji":"🐢","name":"Tortoise"},{"emoji":"🐤","name":"Duckling"}],
+   "boat_capacity":1,"forbidden_pairs":[["Fox","Chicken"],["Chicken","Grain"]],
+   "starting_bank":"left","par_moves":11,"hint":"Who is safe with everyone, once the chain is broken?"}
+];
+// PUZZLES-END
+
+const LEVELS = [
+  {level:1, name:"Level 1 - First Crossings", emoji:"🦊🐔🌾"},
+  {level:2, name:"Level 2 - The Tricky Passenger", emoji:"🦉🐭🐀"},
+  {level:3, name:"Level 3 - The Decoy", emoji:"🐢🦊🐔"}
+];
+const KEY_UNLOCKED = "river-rescue-levels-unlocked";
+const KEY_SOLVED = "river-rescue-puzzles-solved";
+const KEY_CURRENT = "river-rescue-current";
+const KEY_PLAYERS = "river-rescue-players";
+const TALK_PROMPT = "Talk it out - who rides next, and who would be left alone?";
+
+/* Storage that can never break the game: corrupt or blocked storage
+   falls back to gentle defaults and an in-memory copy. */
+const memoryStore = {};
+function storeGet(key){
+  try {
+    const v = window.localStorage.getItem(key);
+    return v === null ? (key in memoryStore ? memoryStore[key] : null) : v;
+  } catch (e) {
+    return key in memoryStore ? memoryStore[key] : null;
+  }
+}
+function storeSet(key, value){
+  memoryStore[key] = value;
+  try { window.localStorage.setItem(key, value); } catch (e) { /* in-memory copy stands */ }
+}
+function storeRemove(key){
+  delete memoryStore[key];
+  try { window.localStorage.removeItem(key); } catch (e) { /* nothing to clear */ }
+}
+function readJson(key){
+  const raw = storeGet(key);
+  if (raw === null || raw === undefined) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+function puzzlesOfLevel(level){ return PUZZLES.filter(p => p.level === level); }
+function puzzleById(id){ return PUZZLES.find(p => p.id === id) || null; }
+
+/* ---- Saved progress ---- */
+let solved = new Set();
+(function loadSolved(){
+  const raw = readJson(KEY_SOLVED);
+  if (Array.isArray(raw)) {
+    raw.forEach(id => { if (typeof id === "string" && puzzleById(id)) solved.add(id); });
+  }
+})();
+function derivedUnlocked(){
+  let u = 1;
+  if (puzzlesOfLevel(1).every(p => solved.has(p.id))) u = 2;
+  if (u === 2 && puzzlesOfLevel(2).every(p => solved.has(p.id))) u = 3;
+  return u;
+}
+let unlocked = 1;
+(function loadUnlocked(){
+  const raw = readJson(KEY_UNLOCKED);
+  const stored = (typeof raw === "number" && raw >= 1 && raw <= 3) ? Math.floor(raw) : 1;
+  unlocked = Math.max(stored, derivedUnlocked());
+})();
+let players = ["Player 1", "Player 2"];
+(function loadPlayers(){
+  const raw = readJson(KEY_PLAYERS);
+  if (Array.isArray(raw) && raw.length === 2 &&
+      raw.every(n => typeof n === "string" && n.trim().length > 0 && n.length <= 24)) {
+    players = [raw[0].trim(), raw[1].trim()];
+  }
+})();
+function saveProgress(){
+  storeSet(KEY_SOLVED, JSON.stringify([...solved]));
+  storeSet(KEY_UNLOCKED, JSON.stringify(unlocked));
+}
+
+/* ---- Game state ---- */
+const state = {
+  screen: "home",
+  level: 1,
+  index: 0,              // puzzle index within the level run (0, 1, 2)
+  puzzle: null,
+  positions: {},         // name -> "left" (starting bank) or "right" (far bank)
+  ferryman: "left",
+  boarded: null,         // passenger sitting in the boat, not yet rowed
+  moves: 0,
+  history: [],           // snapshots for Undo
+  runMoves: [],          // moves used per puzzle in this level run
+  animating: false,
+  justUnlocked: 0
+};
+function turnPlayer(){ return players[state.moves % 2]; }
+function reducedMotion(){
+  try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  catch (e) { return false; }
+}
+function crossingMs(){ return reducedMotion() ? 60 : 1250; }
+
+function saveCurrent(atHome){
+  if (!state.puzzle) return;
+  storeSet(KEY_CURRENT, JSON.stringify({
+    puzzleId: state.puzzle.id,
+    level: state.level,
+    index: state.index,
+    positions: state.positions,
+    ferryman: state.ferryman,
+    moves: state.moves,
+    runMoves: state.runMoves,
+    atHome: !!atHome
+  }));
+}
+function readCurrent(){
+  const raw = readJson(KEY_CURRENT);
+  if (!raw || typeof raw !== "object") return null;
+  const puzzle = puzzleById(raw.puzzleId);
+  if (!puzzle) return null;
+  if (raw.ferryman !== "left" && raw.ferryman !== "right") return null;
+  if (!Number.isInteger(raw.moves) || raw.moves < 0 || raw.moves > 999) return null;
+  if (!raw.positions || typeof raw.positions !== "object") return null;
+  const positions = {};
+  for (const c of puzzle.characters) {
+    const v = raw.positions[c.name];
+    if (v !== "left" && v !== "right") return null;
+    positions[c.name] = v;
+  }
+  const index = puzzlesOfLevel(puzzle.level).findIndex(p => p.id === puzzle.id);
+  const runMoves = Array.isArray(raw.runMoves)
+    ? raw.runMoves.filter(n => Number.isInteger(n) && n >= 0 && n <= 999).slice(0, 3)
+    : [];
+  return { puzzle, positions, ferryman: raw.ferryman, moves: raw.moves,
+           index, runMoves, atHome: raw.atHome === true };
+}
+
+/* ---- Screen helpers ---- */
+const $ = id => document.getElementById(id);
+function showScreen(name){
+  state.screen = name;
+  ["home","intro","puzzle","end"].forEach(s => {
+    $("screen-" + s).classList.toggle("active", s === name);
+  });
+  window.scrollTo(0, 0);
+}
+function setMessage(text, isUhOh){
+  const m = $("message");
+  m.textContent = text;
+  m.classList.toggle("uh-oh", !!isUhOh);
+}
+function pairText(pair){ return pair[0] + " + " + pair[1] + " - never alone together"; }
+function rulesHtml(puzzle, withHead){
+  const emojiOf = name => puzzle.characters.find(c => c.name === name).emoji;
+  let html = withHead ? '<p class="rules-head">Mind these pairs:</p>' : "";
+  puzzle.forbidden_pairs.forEach(pair => {
+    html += '<p class="pair-line"><span class="pair-faces" aria-hidden="true">' +
+      emojiOf(pair[0]) + emojiOf(pair[1]) + "</span> " + pairText(pair) + "</p>";
+  });
+  return html;
+}
+
+/* ---- Home ---- */
+function renderHome(){
+  const holder = $("level-cards");
+  holder.innerHTML = "";
+  LEVELS.forEach(lv => {
+    const card = document.createElement("div");
+    card.className = "level-card";
+    const done = puzzlesOfLevel(lv.level).filter(p => solved.has(p.id)).length;
+    let inner = '<div class="level-emoji" aria-hidden="true">' + lv.emoji + "</div>" +
+      "<h3>" + lv.name + "</h3>" +
+      '<p class="level-progress">' + done + " of 3 puzzles solved</p>";
+    if (lv.level <= unlocked) {
+      inner += '<button class="btn" type="button" data-level="' + lv.level + '">Play Level ' + lv.level + "</button>";
+    } else {
+      inner += '<p class="locked-line">🔒 Solve all 3 puzzles in Level ' + (lv.level - 1) +
+        " to open this river!</p>";
+    }
+    card.innerHTML = inner;
+    holder.appendChild(card);
+  });
+  holder.querySelectorAll("button[data-level]").forEach(btn => {
+    btn.addEventListener("click", () => startLevelRun(parseInt(btn.dataset.level, 10)));
+  });
+  const current = readCurrent();
+  $("btn-continue").hidden = !current;
+}
+function goHome(){
+  if (state.puzzle && state.screen === "puzzle") saveCurrent(true);
+  renderHome();
+  showScreen("home");
+}
+
+/* ---- Level and puzzle flow ---- */
+function startLevelRun(level){
+  if (level > unlocked || level < 1 || level > 3) return false;
+  state.level = level;
+  state.index = 0;
+  state.runMoves = [];
+  state.justUnlocked = 0;
+  storeRemove(KEY_CURRENT);
+  showIntro();
+  return true;
+}
+function currentPuzzle(){ return puzzlesOfLevel(state.level)[state.index]; }
+function showIntro(){
+  const puzzle = currentPuzzle();
+  state.puzzle = puzzle;
+  $("intro-title").textContent = puzzle.title;
+  $("intro-story").textContent = puzzle.story;
+  $("intro-rules").innerHTML = rulesHtml(puzzle, true);
+  $("intro-again").hidden = !solved.has(puzzle.id);
+  const cast = $("intro-cast");
+  cast.innerHTML = "";
+  puzzle.characters.forEach(c => {
+    const d = document.createElement("div");
+    d.className = "cast-member";
+    d.innerHTML = '<span class="face" aria-hidden="true">' + c.emoji + '</span><span class="nm">' + c.name + "</span>";
+    cast.appendChild(d);
+  });
+  showScreen("intro");
+  $("intro-title").focus({ preventScroll: true });
+}
+function beginPuzzle(){
+  const puzzle = currentPuzzle();
+  state.puzzle = puzzle;
+  state.positions = {};
+  puzzle.characters.forEach(c => { state.positions[c.name] = "left"; });
+  state.ferryman = "left";
+  state.boarded = null;
+  state.moves = 0;
+  state.history = [];
+  state.animating = false;
+  $("solved-overlay").classList.remove("show");
+  $("sun").classList.remove("pulse");
+  renderPuzzle();
+  setMessage(state.index === 0 ? TALK_PROMPT : pickPrompt());
+  saveCurrent(false);
+  showScreen("puzzle");
+  $("puzzle-title").focus({ preventScroll: true });
+}
+function pickPrompt(){
+  if (state.boarded) return state.boarded + " is in the boat. Tap Row across when you are ready.";
+  return "Tap who rides in the boat, or row across alone.";
+}
+function restoreCurrent(saved){
+  state.level = saved.puzzle.level;
+  state.index = saved.index;
+  state.puzzle = saved.puzzle;
+  state.positions = saved.positions;
+  state.ferryman = saved.ferryman;
+  state.boarded = null;   // a boarded passenger steps back to their bank
+  state.moves = saved.moves;
+  state.history = [];
+  state.runMoves = saved.runMoves;
+  state.animating = false;
+  $("solved-overlay").classList.remove("show");
+  $("sun").classList.remove("pulse");
+  renderPuzzle();
+  setMessage(pickPrompt());
+  showScreen("puzzle");
+}
+
+/* ---- Puzzle rendering ---- */
+function charButton(c, extraClass){
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "char" + (extraClass ? " " + extraClass : "");
+  btn.dataset.name = c.name;
+  btn.setAttribute("aria-label", c.name);
+  btn.innerHTML = '<span class="face" aria-hidden="true">' + c.emoji +
+    '</span><span class="nm">' + c.name + "</span>";
+  btn.addEventListener("click", () => tapCharacter(c.name));
+  return btn;
+}
+function renderPuzzle(){
+  const puzzle = state.puzzle;
+  $("puzzle-title").textContent = puzzle.title;
+  $("puzzle-count").textContent = "Puzzle " + (state.index + 1) + " of 3";
+  $("moves-count").textContent = "Moves: " + state.moves;
+  $("turn-line").textContent = "Your turn to pick, " + turnPlayer() + "!";
+  $("puzzle-rules").innerHTML = rulesHtml(puzzle, true);
+
+  ["left", "right"].forEach(bank => {
+    const holder = $("slots-" + bank);
+    holder.innerHTML = "";
+    puzzle.characters.forEach(c => {
+      const slot = document.createElement("div");
+      slot.className = "slot";
+      if (state.positions[c.name] === bank && state.boarded !== c.name) {
+        slot.appendChild(charButton(c));
+      } else {
+        const empty = document.createElement("div");
+        empty.className = "slot-empty";
+        empty.setAttribute("aria-hidden", "true");
+        slot.appendChild(empty);
+      }
+      holder.appendChild(slot);
+    });
+  });
+
+  const crew = $("boat-crew");
+  crew.innerHTML = "";
+  const ferryman = document.createElement("div");
+  ferryman.className = "ferryman";
+  ferryman.innerHTML = '<span class="face" aria-hidden="true">🧑‍🌾</span><span class="nm">Ferryman</span>';
+  crew.appendChild(ferryman);
+  if (state.boarded) {
+    const c = puzzle.characters.find(x => x.name === state.boarded);
+    crew.appendChild(charButton(c, "boarded"));
+  } else {
+    const seat = document.createElement("div");
+    seat.className = "seat-empty";
+    seat.textContent = "one seat";
+    crew.appendChild(seat);
+  }
+  const wrap = $("boat-wrap");
+  wrap.classList.toggle("at-left", state.ferryman === "left");
+  wrap.classList.toggle("at-right", state.ferryman === "right");
+}
+function findCharButton(name){
+  return document.querySelector('.char[data-name="' + name + '"]');
+}
+function addCharClass(name, cls){
+  const btn = findCharButton(name);
+  if (!btn) return;
+  btn.classList.remove(cls);
+  void btn.offsetWidth;
+  btn.classList.add(cls);
+  setTimeout(() => btn.classList.remove(cls), 950);
+}
+
+/* ---- Playing ---- */
+function tapCharacter(name){
+  if (state.animating || $("solved-overlay").classList.contains("show")) return;
+  if (state.boarded === name) {
+    state.boarded = null;                 // hop back out, not a move
+    renderPuzzle();
+    addCharClass(name, "hop");
+    setMessage(pickPrompt());
+    return;
+  }
+  if (state.positions[name] !== state.ferryman) {
+    addCharClass(name, "tiny-shake");
+    setMessage("They're on the other side!");
+    return;
+  }
+  state.boarded = name;                   // boarding, or swapping seats
+  renderPuzzle();
+  addCharClass(name, "hop");
+  setMessage(pickPrompt());
+}
+function blockedPair(leavingBank, passenger){
+  const remaining = state.puzzle.characters
+    .map(c => c.name)
+    .filter(n => state.positions[n] === leavingBank && n !== passenger);
+  for (const pair of state.puzzle.forbidden_pairs) {
+    if (remaining.includes(pair[0]) && remaining.includes(pair[1])) return pair;
+  }
+  return null;
+}
+function rowAcross(){
+  if (state.animating || $("solved-overlay").classList.contains("show")) return;
+  const leaving = state.ferryman;
+  const arriving = leaving === "left" ? "right" : "left";
+  const passenger = state.boarded;
+  const pair = blockedPair(leaving, passenger);
+  if (pair) {
+    /* The guard fires before the boat moves: nothing is counted,
+       the passenger hops back out, and the pair wiggles. */
+    state.boarded = null;
+    renderPuzzle();
+    if (passenger) addCharClass(passenger, "hop");
+    addCharClass(pair[0], "wiggle");
+    addCharClass(pair[1], "wiggle");
+    setMessage("Uh oh - the " + pair[0].toLowerCase() + " and the " +
+      pair[1].toLowerCase() + " can't be left alone!", true);
+    return;
+  }
+  state.history.push({
+    positions: Object.assign({}, state.positions),
+    ferryman: state.ferryman,
+    moves: state.moves
+  });
+  state.animating = true;
+  state.ferryman = arriving;              // the boat glides to the far bank
+  renderPuzzle();
+  setMessage(passenger ? "Across the river goes the " + passenger.toLowerCase() + "."
+                       : "The ferryman rows across alone.");
+  setTimeout(() => {
+    if (passenger) state.positions[passenger] = arriving;
+    state.boarded = null;
+    state.moves += 1;
+    state.animating = false;
+    renderPuzzle();
+    if (passenger) addCharClass(passenger, "hop");
+    saveCurrent(false);
+    if (state.puzzle.characters.every(c => state.positions[c.name] === "right")) {
+      onSolved();
+    } else {
+      setMessage(pickPrompt());
+    }
+  }, crossingMs());
+}
+function onSolved(){
+  const puzzle = state.puzzle;
+  const wasUnlocked = unlocked;
+  solved.add(puzzle.id);
+  unlocked = Math.max(unlocked, derivedUnlocked());
+  if (unlocked > wasUnlocked) state.justUnlocked = unlocked;
+  state.runMoves[state.index] = state.moves;
+  saveProgress();
+  storeRemove(KEY_CURRENT);
+  setMessage("Everyone is safely on the far bank.");
+  document.querySelectorAll(".char").forEach(el => el.classList.add("happy"));
+  $("sun").classList.add("pulse");
+  $("solved-warm").textContent =
+    "You did it in " + state.moves + " crossings - nicely planned!";
+  $("solved-par").textContent = "Par: " + puzzle.par_moves + " crossings";
+  $("btn-next-puzzle").textContent =
+    state.index < 2 ? "Next puzzle" : "Finish the level";
+  $("solved-overlay").classList.add("show");
+  $("solved-title").focus({ preventScroll: true });
+}
+function nextPuzzle(){
+  $("solved-overlay").classList.remove("show");
+  $("sun").classList.remove("pulse");
+  if (state.index < 2) {
+    state.index += 1;
+    showIntro();
+  } else {
+    showEnd();
+  }
+}
+function showEnd(){
+  const lv = LEVELS[state.level - 1];
+  $("end-title").textContent = lv.name + " - done!";
+  const cast = [];
+  puzzlesOfLevel(state.level).forEach(p =>
+    p.characters.forEach(c => { if (!cast.includes(c.emoji)) cast.push(c.emoji); }));
+  $("end-cast").textContent = cast.slice(0, 7).join("");
+  const total = state.runMoves.reduce((a, n) => a + (n || 0), 0);
+  $("end-total").textContent = "Total moves: " + total;
+  const unlockLine = $("end-unlock");
+  if (state.justUnlocked > state.level) {
+    unlockLine.textContent = "Level " + state.justUnlocked +
+      " is open - a new river is waiting!";
+    unlockLine.hidden = false;
+  } else {
+    unlockLine.hidden = true;
+  }
+  $("btn-next-level").hidden = !(state.level < 3 && unlocked > state.level);
+  showScreen("end");
+  $("end-title").focus({ preventScroll: true });
+}
+function undo(){
+  if (state.animating || $("solved-overlay").classList.contains("show")) return;
+  const prev = state.history.pop();
+  if (!prev) {
+    setMessage("Nothing to undo yet - the boat is still at the start.");
+    return;
+  }
+  state.positions = prev.positions;
+  state.ferryman = prev.ferryman;
+  state.moves = prev.moves;
+  state.boarded = null;
+  renderPuzzle();
+  setMessage(pickPrompt());
+  saveCurrent(false);
+}
+function restartPuzzle(){
+  if (state.animating || $("solved-overlay").classList.contains("show")) return;
+  state.puzzle.characters.forEach(c => { state.positions[c.name] = "left"; });
+  state.ferryman = "left";
+  state.boarded = null;
+  state.moves = 0;
+  state.history = [];
+  renderPuzzle();
+  setMessage(state.index === 0 ? TALK_PROMPT : pickPrompt());
+  saveCurrent(false);
+}
+
+/* ---- Wiring ---- */
+$("btn-play").addEventListener("click", () => {
+  let target = 1;
+  for (let lv = 1; lv <= unlocked; lv++) {
+    if (puzzlesOfLevel(lv).some(p => !solved.has(p.id))) { target = lv; break; }
+    target = 1;
+  }
+  startLevelRun(target);
+});
+$("btn-continue").addEventListener("click", () => {
+  const saved = readCurrent();
+  if (saved) restoreCurrent(saved); else renderHome();
+});
+$("btn-lets-go").addEventListener("click", beginPuzzle);
+$("btn-intro-home").addEventListener("click", goHome);
+$("btn-row").addEventListener("click", rowAcross);
+$("btn-undo").addEventListener("click", undo);
+$("btn-restart").addEventListener("click", restartPuzzle);
+$("btn-talk").addEventListener("click", () => setMessage(TALK_PROMPT));
+$("btn-hint").addEventListener("click", () => {
+  if (state.puzzle) setMessage(state.puzzle.hint);
+});
+$("btn-puzzle-home").addEventListener("click", goHome);
+$("btn-next-puzzle").addEventListener("click", nextPuzzle);
+$("btn-play-again").addEventListener("click", () => startLevelRun(state.level));
+$("btn-next-level").addEventListener("click", () => startLevelRun(state.level + 1));
+$("btn-end-home").addEventListener("click", goHome);
+
+/* ---- First load: restore a puzzle left mid-crossing, else home ---- */
+(function init(){
+  const saved = readCurrent();
+  if (saved && !saved.atHome && !solved.has(saved.puzzle.id) &&
+      saved.puzzle.level <= unlocked) {
+    restoreCurrent(saved);
+  } else {
+    renderHome();
+    showScreen("home");
+  }
+})();
+
+/* Small test hook, harmless in play. */
+window.__rr = {
+  version: "day1",
+  puzzles: PUZZLES,
+  levels: LEVELS,
+  startLevel: startLevelRun,
+  gameState: function () {
+    return {
+      screen: state.screen,
+      level: state.level,
+      index: state.index,
+      puzzleId: state.puzzle ? state.puzzle.id : null,
+      positions: Object.assign({}, state.positions),
+      ferryman: state.ferryman,
+      boarded: state.boarded,
+      moves: state.moves,
+      historyLength: state.history.length,
+      runMoves: state.runMoves.slice(),
+      solved: [...solved],
+      unlocked: unlocked,
+      turn: turnPlayer(),
+      animating: state.animating,
+      message: $("message").textContent
+    };
+  }
+};
+</script>
+</body>
+</html>
