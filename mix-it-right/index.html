@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mix It Right</title>
+<style>
+:root{--plum:#2e1a47;--plum2:#3d2560;--parch:#f3e5c3;--parch2:#e9d5a8;--teal:#2ec4b6;--pink:#ef6f9c;--brass:#c9a227;--ink:#33241a;--cream:#fff8e7}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,'Times New Roman',serif;background:radial-gradient(1100px 600px at 50% -10%,#55357f 0%,var(--plum) 55%,#1d1033 100%);color:var(--cream);min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+.screen{display:none}.screen.active{display:block}
+h1{font-size:clamp(38px,7vw,64px);margin:10px 0 4px;text-align:center;color:var(--parch);letter-spacing:.5px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.tagline{text-align:center;font-size:clamp(17px,2.6vw,22px);color:var(--teal);font-style:italic;margin:0 0 8px}
+.bodyline{text-align:center;font-size:17px;max-width:640px;margin:0 auto 20px;line-height:1.5}
+.candles{text-align:center;font-size:22px;letter-spacing:14px;margin-top:14px}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:920px;margin:0 auto}
+.level-card{background:linear-gradient(180deg,var(--parch),var(--parch2));color:var(--ink);border:3px solid var(--brass);border-radius:18px;padding:20px 16px;text-align:center;min-height:190px;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.level-card .lvl{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:#7a5a17;font-weight:bold}
+.level-card h2{margin:6px 0;font-size:26px}
+.level-card p{font-size:15px;line-height:1.45;margin:6px 0}
+.level-card .best{font-size:15px;font-weight:bold;color:#6a4a10}
+.level-card[disabled]{opacity:.55;cursor:default}
+@media(hover:hover){.level-card:not([disabled]):hover{transform:translateY(-3px)}}
+.how{max-width:760px;margin:24px auto 0;background:rgba(255,248,231,.08);border:2px solid rgba(201,162,39,.6);border-radius:16px;padding:16px 22px;font-size:16px;line-height:1.55}
+.how h2{margin:0 0 8px;font-size:20px;color:var(--parch)}
+.how li{margin:4px 0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.topbar .where{font-size:17px;color:var(--parch)}
+.topbar .exact{font-size:17px;color:var(--teal);font-weight:bold}
+.smallbtn{background:var(--plum2);color:var(--cream);border:2px solid var(--brass);border-radius:12px;padding:10px 16px;font-size:16px;min-height:48px;min-width:48px}
+@media(hover:hover){.smallbtn:hover{background:#4c2f78}}
+.board{display:grid;grid-template-columns:340px 1fr 360px;gap:18px;align-items:start}
+.card{background:linear-gradient(180deg,var(--parch),var(--parch2));color:var(--ink);border:3px solid var(--brass);border-radius:14px;padding:18px 20px;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.card .kicker{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:#7a5a17;font-weight:bold;text-align:center}
+.card h2{margin:4px 0 12px;font-size:28px;text-align:center}
+.card ol{margin:0;padding-left:26px;font-size:18px;line-height:1.5}
+.card li{padding:5px 8px;border-radius:8px;margin:3px 0}
+.card li.missed{background:#f7c8d8;outline:3px solid var(--pink);font-weight:bold}
+.card .note{font-size:15px;font-style:italic;text-align:center;margin:12px 0 0;color:#5c4630}
+.cauldron-zone{text-align:center}
+.cauldron{position:relative;width:250px;height:210px;margin:6px auto 0}
+.pot{position:absolute;left:15px;right:15px;top:52px;bottom:8px;background:radial-gradient(ellipse at 50% 30%,#4a4a58,#26262f 70%);border-radius:46% 46% 52% 52%/38% 38% 62% 62%;border:4px solid #17171d;overflow:hidden}
+.liquid{position:absolute;left:0;right:0;bottom:0;height:12%;background:var(--teal);transition:height .45s ease,background .45s ease;border-radius:50% 50% 0 0/18px 18px 0 0}
+.rim{position:absolute;left:7%;right:7%;top:34px;height:44px;border:5px solid #17171d;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(46,196,182,.25),rgba(0,0,0,.15));z-index:2}
+.legs{position:absolute;bottom:0;left:0;right:0;font-size:22px;color:#0f0f14;display:flex;justify-content:space-between;padding:0 38px}
+.bubble{position:absolute;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.55);animation:rise 1.5s ease-out forwards;z-index:3;pointer-events:none}
+@keyframes rise{from{transform:translateY(0) scale(.6);opacity:1}to{transform:translateY(-150px) scale(1.25);opacity:0}}
+.cauldron.fizzing{animation:wobble .5s ease-in-out 3}
+@keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-2.5deg)}75%{transform:rotate(2.5deg)}}
+.inpot{min-height:64px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;padding:8px 4px}
+.chip{background:rgba(255,248,231,.12);border:2px solid rgba(201,162,39,.7);border-radius:999px;padding:5px 12px;font-size:15px}
+.inpot .empty{font-size:16px;font-style:italic;color:#cdbce8;padding-top:8px}
+.message{font-size:18px;line-height:1.5;min-height:58px;max-width:520px;margin:6px auto}
+.message .effect{color:var(--teal);font-style:italic}
+.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.bigbtn{border-radius:14px;border:3px solid var(--brass);padding:14px 26px;font-size:20px;font-weight:bold;min-height:56px}
+#btn-stir{background:linear-gradient(180deg,#37d8c6,#1f9e90);color:#08302b}
+#btn-next{background:linear-gradient(180deg,#f4b8cf,var(--pink));color:#4a1030}
+.plainbtn{background:var(--plum2);color:var(--cream)}
+@media(hover:hover){.bigbtn:hover{filter:brightness(1.1)}}
+.shelf-title{font-size:16px;letter-spacing:2px;text-transform:uppercase;color:var(--parch);text-align:center;margin:2px 0 10px}
+.shelf{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.bottle{background:linear-gradient(180deg,rgba(255,248,231,.14),rgba(255,248,231,.05));border:2px solid rgba(201,162,39,.65);border-radius:16px;color:var(--cream);padding:10px 6px 8px;min-height:92px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.bottle .icon{font-size:34px;line-height:1.15}
+.bottle .nm{font-size:15px;line-height:1.25;text-align:center}
+.bottle .band{width:70%;height:8px;border-radius:4px;margin-top:4px}
+@media(hover:hover){.bottle:hover{background:rgba(46,196,182,.22)}}
+.bottle:active{transform:scale(.96)}
+.bottle[disabled]{opacity:.5;cursor:default}
+.endcard{max-width:640px;margin:30px auto;text-align:center}
+.endcard .score{font-size:30px;color:var(--parch);margin:10px 0}
+.endcard p{font-size:18px;line-height:1.55}
+.endbtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+@media(max-width:900px){
+ .board{grid-template-columns:1fr 1fr}
+ .cauldron-zone{grid-column:1/-1;order:3}
+ .levels{grid-template-columns:1fr}
+ .level-card{min-height:0}
+}
+@media(max-width:640px){
+ .wrap{padding:12px 10px 110px}
+ .board{grid-template-columns:1fr;gap:12px}
+ .card ol{font-size:17px}
+ .shelf{grid-template-columns:repeat(3,1fr)}
+ .bottle{min-height:86px}.bottle .icon{font-size:30px}
+ .card{order:1}.cauldron-zone{order:2}.shelf-zone{order:3}
+ .cauldron{width:190px;height:160px}
+ .actions{position:fixed;left:0;right:0;bottom:0;background:rgba(29,16,51,.96);padding:10px;z-index:10;border-top:2px solid var(--brass)}
+ .bigbtn{flex:1;padding:12px 8px;font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){.bubble,.cauldron.fizzing{animation:none}.liquid{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section id="screen-home" class="screen active">
+ <div class="candles" aria-hidden="true">🕯️ 🧪 🕯️</div>
+ <h1>Mix It Right</h1>
+ <p class="tagline">The recipe is right there. The trick is in the small words.</p>
+ <p class="bodyline">Read the card, mix the potion exactly as written, and watch out for 'no', 'after' and 'dried'. The card stays on screen the whole time - this is careful reading, not remembering.</p>
+ <div class="levels" id="levels"></div>
+ <div class="how">
+  <h2>How to play</h2>
+  <ul>
+   <li>Tap ingredients on the shelf to add spoonfuls to the cauldron, in the order the card asks for.</li>
+   <li>Tap <strong>Stir it!</strong> when the potion matches the card exactly.</li>
+   <li>If it fizzes, the card highlights the line that was missed. Nothing is lost - just re-mix the same potion.</li>
+   <li>One game is 6 potions. Mix 5 of 6 exactly on the first stir to open the next shelf.</li>
+  </ul>
+ </div>
+</section>
+
+<section id="screen-game" class="screen">
+ <div class="topbar">
+  <button class="smallbtn" id="btn-home">← Shelves</button>
+  <span class="where" id="where"></span>
+  <span class="exact" id="exact-line"></span>
+  <button class="smallbtn" id="btn-sound" aria-label="Sound on or off">🔊 Sound</button>
+ </div>
+ <div class="board">
+  <div class="card" id="recipe-card">
+   <div class="kicker">Recipe card</div>
+   <h2 id="recipe-name"></h2>
+   <ol id="recipe-lines"></ol>
+   <p class="note">The card stays here. Read it as often as you like.</p>
+  </div>
+  <div class="cauldron-zone">
+   <div class="cauldron" id="cauldron"><div class="rim"></div><div class="pot"><div class="liquid" id="liquid"></div></div><div class="legs"><span>▾</span><span>▾</span></div></div>
+   <div class="inpot" id="inpot"></div>
+   <p class="message" id="message" aria-live="polite"></p>
+   <div class="actions">
+    <button class="bigbtn plainbtn" id="btn-undo">Undo</button>
+    <button class="bigbtn plainbtn" id="btn-empty">Empty</button>
+    <button class="bigbtn" id="btn-stir">Stir it! 🥄</button>
+    <button class="bigbtn" id="btn-next" style="display:none">Next potion →</button>
+   </div>
+  </div>
+  <div class="shelf-zone">
+   <p class="shelf-title">Apothecary shelf - tap to add a spoonful</p>
+   <div class="shelf" id="shelf"></div>
+  </div>
+ </div>
+</section>
+
+<section id="screen-end" class="screen">
+ <div class="candles" aria-hidden="true">🕯️ 🧪 🕯️</div>
+ <h1 id="end-title">Shelf complete</h1>
+ <div class="endcard">
+  <p class="score" id="end-score"></p>
+  <p id="end-text"></p>
+  <div class="endbtns">
+   <button class="bigbtn plainbtn" id="btn-again">Mix this shelf again</button>
+   <button class="bigbtn" id="btn-next-level" style="display:none;background:linear-gradient(180deg,#37d8c6,#1f9e90);color:#08302b">Open the next shelf →</button>
+   <button class="bigbtn plainbtn" id="btn-end-home">Back to shelves</button>
+  </div>
+ </div>
+</section>
+</div>
+
+<script>
+"use strict";
+const INGREDIENTS = {"moonwater": {"name": "Moonwater", "icon": "🌙", "colour": "#7cc7e8"}, "rainwater": {"name": "Rainwater", "icon": "💧", "colour": "#5aa7d6"}, "honey": {"name": "Honey", "icon": "🍯", "colour": "#e8a91c"}, "golden-syrup": {"name": "Golden Syrup", "icon": "🫙", "colour": "#c97b1e"}, "mint": {"name": "Mint Leaves", "icon": "🌿", "colour": "#3fae6a"}, "basil": {"name": "Basil Leaves", "icon": "🍃", "colour": "#2e8b57"}, "dried-leaves": {"name": "Brown Dried Leaves", "icon": "🍂", "colour": "#a9713a"}, "green-leaves": {"name": "Green Leaves", "icon": "🌱", "colour": "#66bb4a"}, "star-salt": {"name": "Star Salt", "icon": "✨", "colour": "#e6d27a"}, "sea-salt": {"name": "Sea Salt", "icon": "🧂", "colour": "#cfd8dc"}, "rose-petals": {"name": "Rose Petals", "icon": "🌹", "colour": "#e2547a"}, "tulip-petals": {"name": "Tulip Petals", "icon": "🌷", "colour": "#ef8fb5"}, "spider-silk": {"name": "Spider Silk", "icon": "🕸️", "colour": "#b8b3c7"}, "cotton-thread": {"name": "Cotton Thread", "icon": "🧵", "colour": "#e8e0d0"}, "dragon-pepper": {"name": "Dragon Pepper", "icon": "🌶️", "colour": "#d63a2f"}, "sweet-pepper": {"name": "Sweet Pepper", "icon": "🫑", "colour": "#4caf50"}, "berry-juice": {"name": "Berry Juice", "icon": "🫐", "colour": "#6a4fa3"}, "grape-juice": {"name": "Grape Juice", "icon": "🍇", "colour": "#8e5aa8"}, "ginger": {"name": "Ginger Root", "icon": "🫚", "colour": "#d9a05b"}, "lemon": {"name": "Lemon Drops", "icon": "🍋", "colour": "#f2d13c"}, "orange": {"name": "Orange Drops", "icon": "🍊", "colour": "#f08c2e"}, "cinnamon": {"name": "Cinnamon Bark", "icon": "🪵", "colour": "#9a5a33"}, "vanilla": {"name": "Vanilla Pod", "icon": "🌼", "colour": "#efe3b8"}, "lavender": {"name": "Lavender Buds", "icon": "🪻", "colour": "#9a7fc9"}, "chamomile": {"name": "Chamomile Flowers", "icon": "🌼", "colour": "#f0d98c"}, "mushroom": {"name": "Button Mushrooms", "icon": "🍄", "colour": "#c96f5a"}, "acorn": {"name": "Acorn Caps", "icon": "🌰", "colour": "#8a5a2b"}, "pine-needles": {"name": "Pine Needles", "icon": "🌲", "colour": "#2f7a4d"}, "snow": {"name": "Snowflakes", "icon": "❄️", "colour": "#dff3fb"}, "sunshine": {"name": "Sunshine Drops", "icon": "☀️", "colour": "#f7c948"}, "cloud": {"name": "Cloud Fluff", "icon": "☁️", "colour": "#e8eef5"}, "rainbow": {"name": "Rainbow Drops", "icon": "🌈", "colour": "#ef6f9c"}, "bubbles": {"name": "Bubble Soap", "icon": "🫧", "colour": "#9adbe8"}, "feather": {"name": "Feather Dust", "icon": "🪶", "colour": "#d8cfc0"}, "shell": {"name": "Shell Powder", "icon": "🐚", "colour": "#f2c9a4"}, "pearl": {"name": "Pearl Powder", "icon": "⚪", "colour": "#f5f0e6"}};
+const RECIPES = [{"id": "L1-1", "level": 1, "name": "Giggle Juice", "steps": [["moonwater", 2], ["honey", 1], ["mint", 2]], "lines": [{"text": "Add 2 spoonfuls of Moonwater.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of Honey.", "step": 1, "kind": "step"}, {"text": "Add 2 spoonfuls of Mint Leaves.", "step": 2, "kind": "step"}], "shelf": ["moonwater", "honey", "mint", "rainwater", "golden-syrup", "basil"], "forbidden": null, "colour": "#2ec4b6", "effect": "Turns hiccups into giggles."}, {"id": "L1-2", "level": 1, "name": "Sleepy-Time Tonic", "steps": [["lavender", 2], ["honey", 2], ["chamomile", 1]], "lines": [{"text": "Add 2 spoonfuls of Lavender Buds.", "step": 0, "kind": "step"}, {"text": "Add 2 spoonfuls of Honey.", "step": 1, "kind": "step"}, {"text": "Add 1 spoonful of Chamomile Flowers.", "step": 2, "kind": "step"}], "shelf": ["lavender", "honey", "chamomile", "rose-petals", "golden-syrup", "mint"], "forbidden": null, "colour": "#9a7fc9", "effect": "Makes eyelids feel pleasantly heavy."}, {"id": "L1-3", "level": 1, "name": "Brave Boots Brew", "steps": [["ginger", 1], ["dragon-pepper", 1], ["berry-juice", 2]], "lines": [{"text": "Add 1 spoonful of Ginger Root.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of Dragon Pepper.", "step": 1, "kind": "step"}, {"text": "Add 2 spoonfuls of Berry Juice.", "step": 2, "kind": "step"}], "shelf": ["ginger", "dragon-pepper", "berry-juice", "sweet-pepper", "grape-juice", "lemon"], "forbidden": null, "colour": "#e2543a", "effect": "For puddles that look deeper than they are."}, {"id": "L1-4", "level": 1, "name": "Rainbow Soup", "steps": [["rainbow", 2], ["cloud", 1], ["berry-juice", 1]], "lines": [{"text": "Add 2 spoonfuls of Rainbow Drops.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of Cloud Fluff.", "step": 1, "kind": "step"}, {"text": "Add 1 spoonful of Berry Juice.", "step": 2, "kind": "step"}], "shelf": ["rainbow", "cloud", "berry-juice", "sunshine", "bubbles", "grape-juice"], "forbidden": null, "colour": "#ef6f9c", "effect": "Tastes like the end of a rainy afternoon."}, {"id": "L1-5", "level": 1, "name": "Snow Day Cocoa", "steps": [["snow", 2], ["cinnamon", 1], ["honey", 2]], "lines": [{"text": "Add 2 spoonfuls of Snowflakes.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of Cinnamon Bark.", "step": 1, "kind": "step"}, {"text": "Add 2 spoonfuls of Honey.", "step": 2, "kind": "step"}], "shelf": ["snow", "cinnamon", "honey", "star-salt", "vanilla", "golden-syrup"], "forbidden": null, "colour": "#b08968", "effect": "Warm in the mug, snowy on top. Nobody knows how."}, {"id": "L1-6", "level": 1, "name": "Garden Helper", "steps": [["green-leaves", 2], ["rainwater", 2], ["acorn", 1]], "lines": [{"text": "Add 2 spoonfuls of Green Leaves.", "step": 0, "kind": "step"}, {"text": "Add 2 spoonfuls of Rainwater.", "step": 1, "kind": "step"}, {"text": "Add 1 spoonful of Acorn Caps.", "step": 2, "kind": "step"}], "shelf": ["green-leaves", "rainwater", "acorn", "dried-leaves", "moonwater", "pine-needles"], "forbidden": null, "colour": "#66bb4a", "effect": "The tomato plants stand up a little straighter."}, {"id": "L1-7", "level": 1, "name": "Starlight Cordial", "steps": [["star-salt", 1], ["moonwater", 3], ["lemon", 1]], "lines": [{"text": "Add 1 spoonful of Star Salt.", "step": 0, "kind": "step"}, {"text": "Add 3 spoonfuls of Moonwater.", "step": 1, "kind": "step"}, {"text": "Add 1 spoonful of Lemon Drops.", "step": 2, "kind": "step"}], "shelf": ["star-salt", "moonwater", "lemon", "sea-salt", "rainwater", "orange"], "forbidden": null, "colour": "#7cc7e8", "effect": "Best sipped while looking up."}, {"id": "L1-8", "level": 1, "name": "Seaside Fizz", "steps": [["shell", 1], ["sea-salt", 1], ["bubbles", 2]], "lines": [{"text": "Add 1 spoonful of Shell Powder.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of Sea Salt.", "step": 1, "kind": "step"}, {"text": "Add 2 spoonfuls of Bubble Soap.", "step": 2, "kind": "step"}], "shelf": ["shell", "sea-salt", "bubbles", "pearl", "star-salt", "cloud"], "forbidden": null, "colour": "#3fb8af", "effect": "You can almost hear the waves."}, {"id": "L2-1", "level": 2, "name": "Hiccup Cure", "steps": [["honey", 2], ["mint", 1], ["moonwater", 2], ["ginger", 1]], "lines": [{"text": "Add 1 spoonful of Mint Leaves AFTER the Honey.", "step": 1, "kind": "after"}, {"text": "Add 2 spoonfuls of Honey.", "step": 0, "kind": "step"}, {"text": "No Dragon Pepper in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 2 spoonfuls of Moonwater.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Ginger Root.", "step": 3, "kind": "step"}], "shelf": ["honey", "mint", "moonwater", "ginger", "dragon-pepper", "golden-syrup", "basil", "rainwater"], "forbidden": "dragon-pepper", "colour": "#3fae6a", "effect": "One sip and the hiccups pack their bags."}, {"id": "L2-2", "level": 2, "name": "Invisible Ink Tonic", "steps": [["moonwater", 2], ["star-salt", 1], ["cloud", 2], ["lemon", 1]], "lines": [{"text": "Add 1 spoonful of Star Salt AFTER the Moonwater.", "step": 1, "kind": "after"}, {"text": "Add 2 spoonfuls of Moonwater.", "step": 0, "kind": "step"}, {"text": "No Sunshine Drops in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 2 spoonfuls of Cloud Fluff.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Lemon Drops.", "step": 3, "kind": "step"}], "shelf": ["moonwater", "star-salt", "cloud", "lemon", "sunshine", "rainwater", "sea-salt", "orange"], "forbidden": "sunshine", "colour": "#8fa8c9", "effect": "Writes secrets only moonlight can read."}, {"id": "L2-3", "level": 2, "name": "Dragon's Breath Drops", "steps": [["dragon-pepper", 2], ["honey", 1], ["ginger", 2], ["cinnamon", 1]], "lines": [{"text": "Add 2 spoonfuls of Dragon Pepper.", "step": 0, "kind": "step"}, {"text": "Add 2 spoonfuls of Ginger Root AFTER the Honey.", "step": 2, "kind": "after"}, {"text": "No Sweet Pepper in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Honey.", "step": 1, "kind": "step"}, {"text": "Add 1 spoonful of Cinnamon Bark.", "step": 3, "kind": "step"}], "shelf": ["dragon-pepper", "honey", "ginger", "cinnamon", "sweet-pepper", "golden-syrup", "vanilla", "lemon"], "forbidden": "sweet-pepper", "colour": "#d63a2f", "effect": "A tiny puff of warm air with every word."}, {"id": "L2-4", "level": 2, "name": "Mermaid Splash", "steps": [["shell", 2], ["pearl", 1], ["sea-salt", 1], ["bubbles", 2]], "lines": [{"text": "Add 2 spoonfuls of Shell Powder.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of Pearl Powder.", "step": 1, "kind": "step"}, {"text": "No Star Salt in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 2 spoonfuls of Bubble Soap AFTER the Sea Salt.", "step": 3, "kind": "after"}, {"text": "Add 1 spoonful of Sea Salt.", "step": 2, "kind": "step"}], "shelf": ["shell", "pearl", "sea-salt", "bubbles", "star-salt", "moonwater", "cloud", "rainbow"], "forbidden": "star-salt", "colour": "#2e9db4", "effect": "Hair goes wavy. Toes stay toes."}, {"id": "L2-5", "level": 2, "name": "Forest Whisper", "steps": [["pine-needles", 2], ["mushroom", 1], ["dried-leaves", 2], ["rainwater", 1]], "lines": [{"text": "Add 1 spoonful of Button Mushrooms AFTER the Pine Needles.", "step": 1, "kind": "after"}, {"text": "Add 2 spoonfuls of Pine Needles.", "step": 0, "kind": "step"}, {"text": "No Green Leaves in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 2 spoonfuls of Brown Dried Leaves.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Rainwater.", "step": 3, "kind": "step"}], "shelf": ["pine-needles", "mushroom", "dried-leaves", "rainwater", "green-leaves", "acorn", "basil", "moonwater"], "forbidden": "green-leaves", "colour": "#2f7a4d", "effect": "The trees sound like they are telling jokes."}, {"id": "L2-6", "level": 2, "name": "Birthday Fizz", "steps": [["berry-juice", 2], ["bubbles", 2], ["vanilla", 1], ["rainbow", 1]], "lines": [{"text": "Add 2 spoonfuls of Berry Juice.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of Vanilla Pod AFTER the Bubble Soap.", "step": 2, "kind": "after"}, {"text": "No Grape Juice in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 2 spoonfuls of Bubble Soap.", "step": 1, "kind": "step"}, {"text": "Add 1 spoonful of Rainbow Drops.", "step": 3, "kind": "step"}], "shelf": ["berry-juice", "bubbles", "vanilla", "rainbow", "grape-juice", "golden-syrup", "lemon", "cloud"], "forbidden": "grape-juice", "colour": "#ef6f9c", "effect": "Every sip pops like a party cracker."}, {"id": "L2-7", "level": 2, "name": "Cosy Blanket Brew", "steps": [["cinnamon", 2], ["honey", 2], ["chamomile", 2], ["lavender", 1]], "lines": [{"text": "Add 2 spoonfuls of Cinnamon Bark.", "step": 0, "kind": "step"}, {"text": "Add 2 spoonfuls of Honey.", "step": 1, "kind": "step"}, {"text": "No Mint Leaves in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Lavender Buds AFTER the Chamomile Flowers.", "step": 3, "kind": "after"}, {"text": "Add 2 spoonfuls of Chamomile Flowers.", "step": 2, "kind": "step"}], "shelf": ["cinnamon", "honey", "chamomile", "lavender", "mint", "golden-syrup", "rose-petals", "ginger"], "forbidden": "mint", "colour": "#c98a4b", "effect": "Like being tucked in by a friendly cloud."}, {"id": "L2-8", "level": 2, "name": "Feather-Light Float", "steps": [["feather", 2], ["cloud", 2], ["sunshine", 1], ["lemon", 2]], "lines": [{"text": "Add 2 spoonfuls of Cloud Fluff AFTER the Feather Dust.", "step": 1, "kind": "after"}, {"text": "Add 2 spoonfuls of Feather Dust.", "step": 0, "kind": "step"}, {"text": "No Rainwater in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Sunshine Drops.", "step": 2, "kind": "step"}, {"text": "Add 2 spoonfuls of Lemon Drops.", "step": 3, "kind": "step"}], "shelf": ["feather", "cloud", "sunshine", "lemon", "rainwater", "snow", "orange", "bubbles"], "forbidden": "rainwater", "colour": "#e8c95a", "effect": "Steps feel bouncy for exactly one hour."}, {"id": "L3-1", "level": 3, "name": "Moonlit Library Tonic", "steps": [["moonwater", 2], ["dried-leaves", 2], ["honey", 1], ["star-salt", 1], ["mint", 1]], "lines": [{"text": "Add 2 spoonfuls of Moonwater.", "step": 0, "kind": "step"}, {"text": "Add 2 spoonfuls of leaves - the dried brown ones, not the Green Leaves.", "step": 1, "kind": "sub"}, {"text": "No Spider Silk in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Honey.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Mint Leaves AFTER the Star Salt.", "step": 4, "kind": "after"}, {"text": "Add 1 spoonful of Star Salt.", "step": 3, "kind": "step"}], "shelf": ["moonwater", "dried-leaves", "honey", "star-salt", "mint", "spider-silk", "green-leaves", "rainwater", "golden-syrup", "basil"], "forbidden": "spider-silk", "colour": "#5a6fb8", "effect": "Book pages turn themselves, politely."}, {"id": "L3-2", "level": 3, "name": "Rosy Cheeks Elixir", "steps": [["rose-petals", 2], ["honey", 2], ["lemon", 1], ["bubbles", 1], ["vanilla", 1]], "lines": [{"text": "Add 2 spoonfuls of petals - rose petals, not tulip petals.", "step": 0, "kind": "sub"}, {"text": "Add 2 spoonfuls of Honey.", "step": 1, "kind": "step"}, {"text": "No Dragon Pepper in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Bubble Soap AFTER the Lemon Drops.", "step": 3, "kind": "after"}, {"text": "Add 1 spoonful of Lemon Drops.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Vanilla Pod.", "step": 4, "kind": "step"}], "shelf": ["rose-petals", "honey", "lemon", "bubbles", "vanilla", "dragon-pepper", "tulip-petals", "golden-syrup", "orange", "rainbow"], "forbidden": "dragon-pepper", "colour": "#e2547a", "effect": "Cheeks glow like you just heard good news."}, {"id": "L3-3", "level": 3, "name": "Spicy Storyteller Soup", "steps": [["dragon-pepper", 1], ["ginger", 2], ["cinnamon", 1], ["berry-juice", 2], ["mint", 1]], "lines": [{"text": "Add 1 spoonful of pepper - dragon pepper, not sweet pepper.", "step": 0, "kind": "sub"}, {"text": "Add 2 spoonfuls of Ginger Root.", "step": 1, "kind": "step"}, {"text": "No Honey in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 2 spoonfuls of Berry Juice AFTER the Cinnamon Bark.", "step": 3, "kind": "after"}, {"text": "Add 1 spoonful of Cinnamon Bark.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Mint Leaves.", "step": 4, "kind": "step"}], "shelf": ["dragon-pepper", "ginger", "cinnamon", "berry-juice", "mint", "honey", "sweet-pepper", "lemon", "vanilla", "basil"], "forbidden": "honey", "colour": "#c94f2e", "effect": "Every story gains one extra dragon."}, {"id": "L3-4", "level": 3, "name": "Salty Sea Dog Splash", "steps": [["sea-salt", 1], ["shell", 2], ["pearl", 1], ["bubbles", 2], ["lemon", 1]], "lines": [{"text": "Add 1 spoonful of salt - sea salt, not star salt.", "step": 0, "kind": "sub"}, {"text": "Add 2 spoonfuls of Shell Powder.", "step": 1, "kind": "step"}, {"text": "No Rainwater in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Pearl Powder.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Lemon Drops AFTER the Bubble Soap.", "step": 4, "kind": "after"}, {"text": "Add 2 spoonfuls of Bubble Soap.", "step": 3, "kind": "step"}], "shelf": ["sea-salt", "shell", "pearl", "bubbles", "lemon", "rainwater", "star-salt", "cloud", "orange", "moonwater"], "forbidden": "rainwater", "colour": "#2e8b9a", "effect": "You will want to say 'arr' at breakfast."}, {"id": "L3-5", "level": 3, "name": "Herb Garden Remedy", "steps": [["mint", 2], ["lavender", 1], ["chamomile", 2], ["honey", 1], ["rainwater", 2]], "lines": [{"text": "Add 2 spoonfuls of herb leaves - mint, not basil.", "step": 0, "kind": "sub"}, {"text": "Add 1 spoonful of Lavender Buds.", "step": 1, "kind": "step"}, {"text": "No Spider Silk in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Honey AFTER the Chamomile Flowers.", "step": 3, "kind": "after"}, {"text": "Add 2 spoonfuls of Chamomile Flowers.", "step": 2, "kind": "step"}, {"text": "Add 2 spoonfuls of Rainwater.", "step": 4, "kind": "step"}], "shelf": ["mint", "lavender", "chamomile", "honey", "rainwater", "spider-silk", "basil", "golden-syrup", "moonwater", "rose-petals"], "forbidden": "spider-silk", "colour": "#4a9e6a", "effect": "The garden smells like a deep breath."}, {"id": "L3-6", "level": 3, "name": "Golden Hour Glow", "steps": [["honey", 2], ["sunshine", 2], ["orange", 1], ["ginger", 1], ["cinnamon", 1]], "lines": [{"text": "Add 2 spoonfuls of the golden one - honey, not golden syrup.", "step": 0, "kind": "sub"}, {"text": "Add 2 spoonfuls of Sunshine Drops.", "step": 1, "kind": "step"}, {"text": "No Snowflakes in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Orange Drops.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Cinnamon Bark AFTER the Ginger Root.", "step": 4, "kind": "after"}, {"text": "Add 1 spoonful of Ginger Root.", "step": 3, "kind": "step"}], "shelf": ["honey", "sunshine", "orange", "ginger", "cinnamon", "snow", "golden-syrup", "lemon", "vanilla", "star-salt"], "forbidden": "snow", "colour": "#e8a91c", "effect": "Everything looks like late afternoon."}, {"id": "L3-7", "level": 3, "name": "Rainy Day Rescue", "steps": [["rainwater", 3], ["dried-leaves", 1], ["mushroom", 2], ["pine-needles", 1], ["acorn", 1]], "lines": [{"text": "Add 3 spoonfuls of Rainwater.", "step": 0, "kind": "step"}, {"text": "Add 1 spoonful of leaves - the dried brown ones, not the Green Leaves.", "step": 1, "kind": "sub"}, {"text": "No Sunshine Drops in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 2 spoonfuls of Button Mushrooms.", "step": 2, "kind": "step"}, {"text": "Add 1 spoonful of Acorn Caps AFTER the Pine Needles.", "step": 4, "kind": "after"}, {"text": "Add 1 spoonful of Pine Needles.", "step": 3, "kind": "step"}], "shelf": ["rainwater", "dried-leaves", "mushroom", "pine-needles", "acorn", "sunshine", "green-leaves", "moonwater", "basil", "feather"], "forbidden": "sunshine", "colour": "#5a8a6a", "effect": "Puddles become excellent mirrors."}, {"id": "L3-8", "level": 3, "name": "Petal Parade Potion", "steps": [["tulip-petals", 2], ["berry-juice", 1], ["bubbles", 2], ["mint", 1], ["lemon", 2]], "lines": [{"text": "Add 2 spoonfuls of petals - tulip petals, not rose petals.", "step": 0, "kind": "sub"}, {"text": "Add 1 spoonful of Berry Juice.", "step": 1, "kind": "step"}, {"text": "No Dragon Pepper in this one - leave it on the shelf.", "step": null, "kind": "no"}, {"text": "Add 1 spoonful of Mint Leaves AFTER the Bubble Soap.", "step": 3, "kind": "after"}, {"text": "Add 2 spoonfuls of Bubble Soap.", "step": 2, "kind": "step"}, {"text": "Add 2 spoonfuls of Lemon Drops.", "step": 4, "kind": "step"}], "shelf": ["tulip-petals", "berry-juice", "bubbles", "mint", "lemon", "dragon-pepper", "rose-petals", "grape-juice", "basil", "orange"], "forbidden": "dragon-pepper", "colour": "#ef8fb5", "effect": "A tiny parade follows you, very quietly."}];
+const LEVELS = [
+ {n:1,name:"Apprentice",blurb:"3-step recipes. Quantities are the trick - count the spoonfuls."},
+ {n:2,name:"Mixer",blurb:"4-step recipes with 'after' and one 'no' hiding in the card."},
+ {n:3,name:"Master of Small Print",blurb:"5-step recipes. Dried, not green. Honey, not syrup. Read every word."}
+];
+const $ = id => document.getElementById(id);
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function expand(recipe){const out=[];recipe.steps.forEach(s=>{for(let i=0;i<s[1];i++)out.push(s[0]);});return out;}
+function judge(recipe,taps){
+ const expected=expand(recipe);
+ const exact = taps.length===expected.length && taps.every((t,i)=>t===expected[i]);
+ if(exact) return {exact:true,missedLine:-1,reason:"exact"};
+ if(recipe.forbidden && taps.includes(recipe.forbidden)){
+   return {exact:false,missedLine:recipe.lines.findIndex(l=>l.kind==="no"),reason:"forbidden"};
+ }
+ let i=0; while(i<Math.min(taps.length,expected.length) && taps[i]===expected[i]) i++;
+ if(i<expected.length){
+   // find which step expected[i] belongs to
+   let count=0,stepIdx=0;
+   for(let s=0;s<recipe.steps.length;s++){count+=recipe.steps[s][1];if(i<count){stepIdx=s;break;}}
+   return {exact:false,missedLine:recipe.lines.findIndex(l=>l.step===stepIdx),reason: i>=taps.length?"missing":"order-or-amount"};
+ }
+ const extra=taps[expected.length];
+ const li=recipe.lines.findIndex(l=>l.step!==null && recipe.steps[l.step][0]===extra);
+ return {exact:false,missedLine:li,reason:"extra"};
+}
+let progress={unlocked:1,best:{}};
+try{const raw=localStorage.getItem("mix-it-right-progress");if(raw){const p=JSON.parse(raw);if(p&&p.unlocked)progress=p;}}catch(e){}
+function saveProgress(){try{localStorage.setItem("mix-it-right-progress",JSON.stringify(progress));}catch(e){}}
+let soundOn=true, audioCtx=null;
+function tone(freq,dur,type,delay){
+ if(!soundOn) return;
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const t=audioCtx.currentTime+(delay||0),o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(freq,t);
+  g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur+.02);
+ }catch(e){}
+}
+const state={level:1,queue:[],idx:0,exact:0,taps:[],attempts:0,solved:false};
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active",s.id===id));window.scrollTo(0,0);}
+function renderHome(){
+ const box=$("levels");box.innerHTML="";
+ LEVELS.forEach(lv=>{
+  const open=lv.n<=progress.unlocked;
+  const b=document.createElement("button");
+  b.className="level-card";b.disabled=!open;b.dataset.level=lv.n;
+  const best=progress.best[lv.n];
+  b.innerHTML='<div class="lvl">Level '+lv.n+'</div><h2>'+(open?lv.name:"🔒 "+lv.name)+'</h2><p>'+lv.blurb+'</p>'+
+   (open?('<p class="best">'+(best!==undefined?("Best: "+best+" of 6 exact"):"6 potions")+'</p>')
+        :'<p class="best">Mix 5 of 6 exact at Level '+(lv.n-1)+' to open this shelf.</p>');
+  b.addEventListener("click",()=>startLevel(lv.n));
+  box.appendChild(b);
+ });
+ show("screen-home");
+}
+function startLevel(n){
+ state.level=n;
+ state.queue=shuffle(RECIPES.filter(r=>r.level===n)).slice(0,6);
+ state.idx=0;state.exact=0;
+ show("screen-game");
+ renderPotion();
+}
+function current(){return state.queue[state.idx];}
+function renderPotion(){
+ const r=current();
+ state.taps=[];state.attempts=0;state.solved=false;
+ $("where").textContent="Level "+state.level+" · Potion "+(state.idx+1)+" of 6";
+ $("exact-line").textContent="Exact so far: "+state.exact;
+ $("recipe-name").textContent=r.name;
+ const ol=$("recipe-lines");ol.innerHTML="";
+ r.lines.forEach((line,i)=>{
+  const li=document.createElement("li");li.textContent=line.text;li.dataset.line=i;ol.appendChild(li);
+ });
+ const shelf=$("shelf");shelf.innerHTML="";
+ shuffle(r.shelf).forEach(id=>{
+  const ing=INGREDIENTS[id];
+  const b=document.createElement("button");
+  b.className="bottle";b.dataset.ing=id;
+  b.setAttribute("aria-label","Add a spoonful of "+ing.name);
+  b.innerHTML='<span class="icon" aria-hidden="true">'+ing.icon+'</span><span class="nm">'+ing.name+'</span><span class="band" style="background:'+ing.colour+'"></span>';
+  b.addEventListener("click",()=>tapIngredient(id));
+  shelf.appendChild(b);
+ });
+ $("btn-next").style.display="none";
+ $("btn-stir").style.display="";$("btn-undo").style.display="";$("btn-empty").style.display="";
+ $("cauldron").classList.remove("fizzing");
+ setMessage("Read the card, then tap the shelf to add spoonfuls in order.");
+ renderPot();
+}
+function setMessage(html){$("message").innerHTML=html;}
+function renderPot(){
+ const box=$("inpot");box.innerHTML="";
+ if(!state.taps.length){box.innerHTML='<span class="empty">The cauldron is empty.</span>';}
+ state.taps.forEach(id=>{
+  const c=document.createElement("span");c.className="chip";
+  c.textContent=INGREDIENTS[id].icon+" "+INGREDIENTS[id].name;box.appendChild(c);
+ });
+ const liq=$("liquid");
+ liq.style.height=Math.min(12+state.taps.length*8,82)+"%";
+ if(state.taps.length) liq.style.background=INGREDIENTS[state.taps[state.taps.length-1]].colour;
+}
+function bubbles(n){
+ const pot=$("cauldron");
+ for(let i=0;i<n;i++){
+  const b=document.createElement("span");b.className="bubble";
+  const size=8+Math.random()*16;
+  b.style.width=b.style.height=size+"px";
+  b.style.left=(30+Math.random()*65)+"%";b.style.top=(38+Math.random()*20)+"%";
+  b.style.animationDelay=(Math.random()*.5)+"s";
+  pot.appendChild(b);setTimeout(()=>b.remove(),2200);
+ }
+}
+function clearMissed(){document.querySelectorAll("#recipe-lines li").forEach(li=>li.classList.remove("missed"));}
+function tapIngredient(id){
+ if(state.solved) return;
+ clearMissed();
+ state.taps.push(id);
+ tone(420+state.taps.length*40,.14,"sine");
+ bubbles(3);renderPot();
+}
+$("btn-undo").addEventListener("click",()=>{if(state.solved)return;state.taps.pop();tone(300,.12,"sine");renderPot();});
+$("btn-empty").addEventListener("click",()=>{if(state.solved)return;state.taps=[];tone(240,.15,"sine");renderPot();});
+$("btn-stir").addEventListener("click",()=>{
+ if(state.solved) return;
+ const r=current();
+ if(!state.taps.length){setMessage("The cauldron is empty - add some spoonfuls first, exactly as the card says.");return;}
+ const verdict=judge(r,state.taps);
+ if(verdict.exact){
+  state.solved=true;
+  const firstTry=state.attempts===0;
+  if(firstTry) state.exact++;
+  $("exact-line").textContent="Exact so far: "+state.exact;
+  $("liquid").style.background=r.colour;$("liquid").style.height="86%";
+  bubbles(26);
+  [523,659,784,1047].forEach((f,i)=>tone(f,.28,"triangle",i*.11));
+  setMessage("<strong>"+(firstTry?"Exact! ":"That is it! ")+r.name+" is mixed just as written.</strong><br><span class='effect'>"+r.effect+"</span>");
+  document.querySelectorAll(".bottle").forEach(b=>b.disabled=true);
+  $("btn-stir").style.display="none";$("btn-undo").style.display="none";$("btn-empty").style.display="none";
+  const nx=$("btn-next");
+  nx.textContent=state.idx===5?"Finish the shelf →":"Next potion →";
+  nx.style.display="inline-block";
+ }else{
+  state.attempts++;
+  const pot=$("cauldron");pot.classList.remove("fizzing");void pot.offsetWidth;pot.classList.add("fizzing");
+  $("liquid").style.background="#ef6f9c";
+  bubbles(18);
+  [380,300,220].forEach((f,i)=>tone(f,.22,"sawtooth",i*.1));
+  clearMissed();
+  let hint="Have another look at the card, line by line.";
+  if(verdict.missedLine>=0){
+   const li=document.querySelector('#recipe-lines li[data-line="'+verdict.missedLine+'"]');
+   if(li){li.classList.add("missed");hint="Look at the highlighted line: <em>"+r.lines[verdict.missedLine].text+"</em>";}
+  }
+  setMessage("<strong>Fizz! The card had a trick in it - look again.</strong><br>"+hint+"<br>The cauldron is emptied, ready to re-mix. Nothing is lost.");
+  state.taps=[];
+  setTimeout(renderPot,650);
+ }
+});
+$("btn-next").addEventListener("click",()=>{
+ if(state.idx<5){state.idx++;renderPotion();}
+ else finishLevel();
+});
+function finishLevel(){
+ const lv=state.level, wasUnlocked=progress.unlocked;
+ if(progress.best[lv]===undefined||state.exact>progress.best[lv]) progress.best[lv]=state.exact;
+ let opened=false;
+ if(state.exact>=5 && lv<3 && progress.unlocked<lv+1){progress.unlocked=lv+1;opened=true;}
+ saveProgress();
+ $("end-title").textContent=state.exact>=5?"Masterful mixing!":"Shelf complete";
+ $("end-score").textContent="Exact on the first stir: "+state.exact+" of 6";
+ let text;
+ if(opened) text="Five or more exact - the next shelf creaks open. The small words are getting smaller.";
+ else if(state.exact>=5 && lv===3) text="The Master of Small Print shelf, mastered. 'No', 'after' and 'dried' hold no secrets from you.";
+ else if(state.exact>=5) text="Lovely careful reading. The next shelf is already open whenever you fancy it.";
+ else text="Every potion got mixed in the end. Mix 5 of 6 exactly on the first stir to open the next shelf - the card is patient, and so is the cauldron.";
+ $("end-text").textContent=text;
+ const nl=$("btn-next-level");
+ if(lv<3 && progress.unlocked>=lv+1){nl.style.display="inline-block";nl.textContent="Open Level "+(lv+1)+" →";}
+ else nl.style.display="none";
+ show("screen-end");
+ bubbles(0);
+}
+$("btn-again").addEventListener("click",()=>startLevel(state.level));
+$("btn-next-level").addEventListener("click",()=>startLevel(Math.min(3,state.level+1)));
+$("btn-end-home").addEventListener("click",renderHome);
+$("btn-home").addEventListener("click",renderHome);
+$("btn-sound").addEventListener("click",()=>{
+ soundOn=!soundOn;
+ $("btn-sound").textContent=soundOn?"🔊 Sound":"🔇 Sound";
+ if(soundOn) tone(660,.15,"sine");
+});
+window.__MIX__={RECIPES,INGREDIENTS,judge,expand,
+ getState:()=>({level:state.level,idx:state.idx,exact:state.exact,taps:state.taps.slice(),
+   attempts:state.attempts,solved:state.solved,queue:state.queue.map(r=>r.id),unlocked:progress.unlocked,best:Object.assign({},progress.best)})};
+renderHome();
+</script>
+</body>
+</html>
