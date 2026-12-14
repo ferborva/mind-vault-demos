@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Support</title>
+<style>
+:root{--navy:#14213d;--navy2:#1d2f52;--cream:#f7f3e9;--green:#57cc99;--amber:#ffc857;--coral:#ff6b6b;--brass:#c9a227;--ink:#1b2440;--teal:#2ec4b6}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif;background:
+ radial-gradient(2px 2px at 12% 18%,#fff8 50%,transparent 51%),
+ radial-gradient(2px 2px at 82% 10%,#fff6 50%,transparent 51%),
+ radial-gradient(3px 3px at 68% 30%,#fff5 50%,transparent 51%),
+ radial-gradient(2px 2px at 30% 42%,#fff4 50%,transparent 51%),
+ radial-gradient(2px 2px at 92% 55%,#fff5 50%,transparent 51%),
+ radial-gradient(3px 3px at 6% 68%,#fff4 50%,transparent 51%),
+ radial-gradient(1100px 650px at 50% -10%,#2a4370 0%,var(--navy) 58%,#0b1327 100%);
+ color:var(--cream);min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 16px 40px}
+.screen{display:none}.screen.active{display:block}
+h1{font-size:clamp(38px,7vw,64px);margin:12px 0 4px;text-align:center;color:var(--cream);letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0,0,.4)}
+.portholes{text-align:center;margin-top:10px}
+.portholes span{display:inline-block;width:34px;height:34px;border-radius:50%;border:5px solid var(--brass);margin:0 7px;background:radial-gradient(circle at 35% 35%,#9fd8ff,#2a4370 70%);box-shadow:inset 0 0 8px #0009}
+.tagline{text-align:center;font-size:clamp(17px,2.6vw,22px);color:var(--green);font-style:italic;margin:6px 0 8px}
+.bodyline{text-align:center;font-size:17px;max-width:660px;margin:0 auto 20px;line-height:1.5}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:920px;margin:0 auto}
+.level-card{background:linear-gradient(180deg,var(--cream),#e9e0c8);color:var(--ink);border:4px solid var(--brass);border-radius:18px;padding:20px 16px;text-align:center;min-height:200px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.level-card .lvl{font-size:14px;letter-spacing:2px;text-transform:uppercase;color:#8a6d14;font-weight:bold}
+.level-card h2{margin:6px 0;font-size:26px}
+.level-card p{font-size:15px;line-height:1.45;margin:6px 0}
+.level-card .best{font-size:15px;font-weight:bold;color:#6a5410}
+.level-card[disabled]{opacity:.55;cursor:default}
+@media(hover:hover){.level-card:not([disabled]):hover{transform:translateY(-3px)}}
+.how{max-width:780px;margin:24px auto 0;background:rgba(247,243,233,.07);border:2px solid rgba(201,162,39,.65);border-radius:16px;padding:16px 22px;font-size:16px;line-height:1.55}
+.how h2{margin:0 0 8px;font-size:20px;color:var(--amber)}
+.how li{margin:5px 0}
+.honest{max-width:780px;margin:16px auto 0;text-align:center;font-size:14px;color:#c8d2e8;line-height:1.5}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.topbar .where{font-size:18px;font-weight:bold}
+.topbar .score{font-size:17px;color:var(--green);font-weight:bold}
+.smallbtn{background:var(--navy2);color:var(--cream);border:2px solid var(--brass);border-radius:12px;padding:10px 16px;font-size:16px;min-height:48px;min-width:48px}
+@media(hover:hover){.smallbtn:hover{background:#2a4370}}
+.event-banner{display:none;background:linear-gradient(180deg,#ffe9b0,var(--amber));color:var(--ink);border:3px solid var(--brass);border-radius:14px;padding:12px 18px;font-size:17px;font-weight:bold;text-align:center;margin-bottom:12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.event-banner.show{display:block}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.panel{background:linear-gradient(180deg,var(--cream),#ece2cb);color:var(--ink);border:4px solid var(--brass);border-radius:18px;padding:18px 20px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.panel h2{margin:0 0 12px;font-size:21px}
+.gauge{margin:14px 0 20px}
+.gauge .glabel{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;font-weight:bold;margin-bottom:6px}
+.gauge .gval{font-size:26px}
+.gauge .gstate{font-size:14px;font-weight:bold}
+.gauge .gstate.in{color:#177a4c}.gauge .gstate.out{color:#b3541e}
+.track{position:relative;height:34px;border-radius:17px;background:linear-gradient(90deg,#b9c4d8,#d7deeb);border:3px solid #8a6d14;overflow:visible}
+.zone{position:absolute;top:0;bottom:0;background:var(--green);opacity:.75;border-left:3px dashed #177a4c;border-right:3px dashed #177a4c}
+.needle{position:absolute;top:-7px;width:8px;height:42px;border-radius:4px;background:var(--ink);border:2px solid var(--cream);transform:translateX(-50%);transition:left .7s cubic-bezier(.2,1.4,.4,1);box-shadow:0 2px 6px #0007}
+@media(prefers-reduced-motion:reduce){.needle{transition:none}}
+.scale{display:flex;justify-content:space-between;font-size:14px;color:#5a6480;margin-top:4px}
+.crew{font-size:18px;font-style:italic;background:#fff8;border:2px dashed var(--brass);border-radius:12px;padding:10px 14px;min-height:52px}
+.pending{font-size:16px;margin-top:12px;background:#dff5e9;border:2px solid var(--green);border-radius:12px;padding:10px 14px;line-height:1.45}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.dot{width:26px;height:26px;border-radius:50%;border:3px solid #8a6d14;background:#d7deeb;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:var(--ink)}
+.dot.green{background:var(--green)}.dot.amber{background:var(--amber)}
+.control{margin:0 0 18px}
+.control .clabel{font-size:17px;font-weight:bold;margin-bottom:2px}
+.control .cdesc{font-size:14px;color:#4a5470;margin-bottom:8px;line-height:1.4}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg button{min-height:56px;font-size:17px;font-weight:bold;border-radius:14px;border:3px solid #8a6d14;background:#e3d9bd;color:var(--ink);box-shadow:0 4px 0 #8a6d14}
+.seg button[aria-pressed="true"]{background:var(--navy);color:var(--amber);border-color:var(--navy);box-shadow:0 1px 0 #000;transform:translateY(3px)}
+@media(hover:hover){.seg button:hover{filter:brightness(1.06)}}
+.changes{font-size:16px;font-weight:bold;margin:4px 0 10px}
+.capmsg{display:none;font-size:16px;background:#ffe3e3;border:2px solid var(--coral);border-radius:12px;padding:10px 14px;margin-bottom:10px}
+.capmsg.show{display:block}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.bigbtn{flex:1;min-height:64px;font-size:21px;font-weight:bold;border-radius:16px;border:3px solid var(--brass);background:linear-gradient(180deg,#ffd97a,var(--amber));color:var(--ink);box-shadow:0 6px 0 #8a6d14;padding:12px 18px}
+.bigbtn:active{transform:translateY(3px);box-shadow:0 2px 0 #8a6d14}
+.rewindbtn{min-height:64px;font-size:17px;font-weight:bold;border-radius:16px;border:3px solid var(--brass);background:var(--navy2);color:var(--cream);padding:12px 18px}
+.rewindbtn[disabled]{opacity:.45;cursor:default}
+@media(hover:hover){.bigbtn:hover,.rewindbtn:not([disabled]):hover{filter:brightness(1.07)}}
+.howpanel{display:none;margin-top:16px}
+.howpanel.show{display:block}
+.endcard{max-width:680px;margin:30px auto 0;text-align:center}
+.endcard .bigscore{font-size:clamp(40px,8vw,64px);font-weight:bold;color:#177a4c;margin:8px 0}
+.endcard p{font-size:18px;line-height:1.55}
+.endbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+.endbtns button{min-height:56px;font-size:18px;font-weight:bold;border-radius:14px;padding:12px 20px;border:3px solid var(--brass)}
+.btn-main{background:linear-gradient(180deg,#ffd97a,var(--amber));color:var(--ink)}
+.btn-alt{background:var(--navy2);color:var(--cream)}
+@media(max-width:820px){
+ .levels{grid-template-columns:1fr}
+ .board{grid-template-columns:1fr}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .board{grid-template-columns:1fr 1fr}
+ .wrap{padding-top:8px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section class="screen active" id="screen-home">
+  <div class="portholes" aria-hidden="true"><span></span><span></span><span></span></div>
+  <h1>Life Support</h1>
+  <p class="tagline">Keep the air comfy. The ship answers slowly.</p>
+  <p class="bodyline">Plants, heater, vent - every control helps one gauge and nudges the other, and the plants always answer an hour late.</p>
+  <div class="levels" id="level-cards"></div>
+  <div class="how">
+    <h2>How the ship works</h2>
+    <ul>
+      <li><strong>Plant Lights</strong> make oxygen - but only the hour <em>after</em> you change them. The plants answer late, every time.</li>
+      <li><strong>Heater</strong> warms the ship now, but it uses oxygen while it runs.</li>
+      <li><strong>Air Vent</strong> cools fast, and dumps oxygen overboard.</li>
+      <li>Each hour you may change up to <strong>two controls</strong>, then tap <strong>Next hour</strong> and watch the gauges answer.</li>
+      <li>An hour counts as comfy when <strong>both</strong> gauges sit in their green zone. Eight comfy hours opens the next voyage.</li>
+      <li><strong>Rewind one hour</strong> is always free. Experiment - the crew only grumbles, the voyage always arrives.</li>
+    </ul>
+  </div>
+  <p class="honest">Practises thinking about feedback, delay and trade-offs inside a toy spaceship. It does not claim to teach engineering or real-world decision-making.</p>
+</section>
+
+<section class="screen" id="screen-game">
+  <div class="topbar">
+    <button class="smallbtn" id="btn-home" type="button">Home</button>
+    <span class="where" id="where"></span>
+    <span class="score" id="score"></span>
+    <button class="smallbtn" id="btn-how" type="button" aria-expanded="false">How the ship works</button>
+  </div>
+  <div class="event-banner" id="event-banner" role="status"></div>
+  <div class="board">
+    <div class="panel" aria-label="Gauges">
+      <h2>The gauges</h2>
+      <div class="gauge">
+        <div class="glabel"><span>Oxygen</span><span class="gstate" id="o-state"></span><span class="gval" id="o-val"></span></div>
+        <div class="track"><div class="zone" id="o-zone"></div><div class="needle" id="o-needle"></div></div>
+        <div class="scale"><span>0</span><span id="o-zonelabel"></span><span>100</span></div>
+      </div>
+      <div class="gauge">
+        <div class="glabel"><span>Warmth</span><span class="gstate" id="w-state"></span><span class="gval" id="w-val"></span></div>
+        <div class="track"><div class="zone" id="w-zone"></div><div class="needle" id="w-needle"></div></div>
+        <div class="scale"><span>0</span><span id="w-zonelabel"></span><span>100</span></div>
+      </div>
+      <div class="crew" id="crew" role="status"></div>
+      <div class="pending" id="pending"></div>
+      <div class="dots" id="dots" aria-label="Hours so far"></div>
+    </div>
+    <div class="panel" aria-label="Controls">
+      <h2>The controls</h2>
+      <p class="changes" id="changes"></p>
+      <div class="capmsg" id="capmsg" role="status"></div>
+      <div id="controls"></div>
+      <div class="actions">
+        <button class="rewindbtn" id="btn-rewind" type="button">Rewind one hour</button>
+        <button class="bigbtn" id="btn-next" type="button">Next hour</button>
+      </div>
+    </div>
+  </div>
+  <div class="how howpanel" id="howpanel">
+    <h2>How the ship works</h2>
+    <ul id="how-list"></ul>
+  </div>
+</section>
+
+<section class="screen" id="screen-end">
+  <div class="panel endcard">
+    <h2 id="end-title">Voyage complete</h2>
+    <div class="bigscore" id="end-score"></div>
+    <p id="end-line"></p>
+    <p id="end-unlock"></p>
+    <div class="endbtns">
+      <button class="btn-main" id="btn-again" type="button">Sail it again</button>
+      <button class="btn-main" id="btn-nextlevel" type="button" hidden>Next voyage</button>
+      <button class="btn-alt" id="btn-endhome" type="button">Home</button>
+    </div>
+  </div>
+</section>
+
+</div>
+<script>
+"use strict";
+/* Life Support - deterministic feedback-control game.
+   Simulation constants pinned on issue #72 (sprint engine spec pin, 15 Dec 2026).
+   Integers only, gauges clamp 0-100. Plant oxygen arrives one hour late. */
+var LEVELS=[
+ {id:1,name:"Calm Voyage",hours:12,green:[40,60],
+  blurb:"12 hours, wide green zones, one cold shadow. Learn the plants' delay.",
+  events:{6:{o:0,w:-4,label:"A cold shadow - the ship will cool faster for 2 hours.",first:true},
+          7:{o:0,w:-4,label:"Cold shadow, second hour."}}},
+ {id:2,name:"Busy Ship",hours:12,green:[43,57],
+  blurb:"12 hours, narrower green zones, three events. Think an hour ahead.",
+  events:{3:{o:-4,w:0,label:"The crew is exercising - oxygen use is up for 2 hours.",first:true},
+          4:{o:-4,w:0,label:"Crew still exercising."},
+          7:{o:0,w:-4,label:"A cold shadow - the ship will cool faster for 2 hours.",first:true},
+          8:{o:0,w:-4,label:"Cold shadow, second hour."},
+          10:{o:-3,w:-3,label:"A docking draught - cool air leaks in this hour.",first:true}}},
+ {id:3,name:"Long Haul",hours:16,green:[45,55],
+  blurb:"16 hours, narrow green zones, four events - one of them helps.",
+  events:{3:{o:-4,w:0,label:"The crew is exercising - oxygen use is up for 2 hours.",first:true},
+          4:{o:-4,w:0,label:"Crew still exercising."},
+          7:{o:0,w:-4,label:"A cold shadow - the ship will cool faster for 2 hours.",first:true},
+          8:{o:0,w:-4,label:"Cold shadow, second hour."},
+          11:{o:0,w:4,label:"Sunshine on the hull - free warmth for 2 hours.",first:true},
+          12:{o:0,w:4,label:"Sunshine, second hour."},
+          14:{o:-3,w:-3,label:"A docking draught - cool air leaks in this hour.",first:true}}}
+];
+var CONTROLS=[
+ {key:"lights",name:"Plant Lights",desc:"Makes oxygen next hour: Low +0, Steady +6, High +12. Never this hour."},
+ {key:"heater",name:"Heater",desc:"Warmth now: Low +0, Steady +4, High +9. Uses oxygen: 0 / 2 / 4."},
+ {key:"vent",name:"Air Vent",desc:"Cools now: Low 0, Steady -2, High -7. Dumps oxygen: 0 / 2 / 6."}
+];
+var SETTINGS=["Low","Steady","High"];
+var PLANT=[0,6,12], HEATER_W=[0,4,9], HEATER_O=[0,2,4], VENT_W=[0,2,7], VENT_O=[0,2,6];
+function clamp(v){return Math.max(0,Math.min(100,v));}
+function levelDef(id){return LEVELS[id-1];}
+function newState(levelId){
+ return {level:levelId,hour:1,oxygen:50,warmth:50,pending:6,
+  controls:{lights:1,heater:1,vent:1},
+  hourStart:{lights:1,heater:1,vent:1},
+  history:[]};
+}
+function greenCount(state){return state.history.filter(function(h){return h.green;}).length;}
+function isGreen(level,o,w){var g=levelDef(level).green;return o>=g[0]&&o<=g[1]&&w>=g[0]&&w<=g[1];}
+/* Pure step: state at start of `state.hour` with controls set -> state at next hour.
+   Does not mutate the input. */
+function step(state){
+ var def=levelDef(state.level);
+ var ev=def.events[state.hour]||{o:0,w:0};
+ var c=state.controls;
+ var oxygen=clamp(state.oxygen-6+state.pending-HEATER_O[c.heater]-VENT_O[c.vent]+ev.o);
+ var warmth=clamp(state.warmth-4+HEATER_W[c.heater]-VENT_W[c.vent]+ev.w);
+ var green=isGreen(state.level,oxygen,warmth);
+ return {level:state.level,hour:state.hour+1,oxygen:oxygen,warmth:warmth,
+  pending:PLANT[c.lights],
+  controls:{lights:c.lights,heater:c.heater,vent:c.vent},
+  hourStart:{lights:c.lights,heater:c.heater,vent:c.vent},
+  history:state.history.concat([{hour:state.hour,oxygen:oxygen,warmth:warmth,green:green,
+    controls:{lights:c.lights,heater:c.heater,vent:c.vent}}])};
+}
+function changedCount(state){
+ return CONTROLS.filter(function(c){return state.controls[c.key]!==state.hourStart[c.key];}).length;
+}
+
+/* ---------- progress ---------- */
+var progress={unlocked:1,best:{}};
+try{var raw=localStorage.getItem("life-support-progress");
+ if(raw){var p=JSON.parse(raw);if(p&&p.unlocked)progress=p;}}catch(e){}
+function saveProgress(){try{localStorage.setItem("life-support-progress",JSON.stringify(progress));}catch(e){}}
+
+/* ---------- sound (tiny, optional) ---------- */
+var audioCtx=null;
+function blip(freq){
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.frequency.value=freq;o.type="sine";
+  g.gain.setValueAtTime(.12,audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.2);
+ }catch(e){}
+}
+
+/* ---------- UI ---------- */
+var state=null, snapshots=[];
+function $(id){return document.getElementById(id);}
+function show(id){
+ document.querySelectorAll(".screen").forEach(function(s){s.classList.toggle("active",s.id===id);});
+ window.scrollTo(0,0);
+}
+function renderHome(){
+ var wrap=$("level-cards");wrap.innerHTML="";
+ LEVELS.forEach(function(lv){
+  var b=document.createElement("button");
+  b.type="button";b.className="level-card";b.dataset.level=lv.id;
+  var locked=lv.id>progress.unlocked;
+  b.disabled=locked;
+  var best=progress.best[lv.id];
+  b.innerHTML='<div class="lvl">Level '+lv.id+'</div><h2>'+lv.name+'</h2><p>'+lv.blurb+'</p>'+
+   (locked?'<p class="best">Sail 8 comfy hours at Level '+(lv.id-1)+' to open this voyage.</p>'
+          :'<p class="best">'+(best!=null?("Best: "+best+" comfy hours"):"Not sailed yet")+'</p>');
+  b.addEventListener("click",function(){startLevel(lv.id);});
+  wrap.appendChild(b);
+ });
+}
+function crewLine(){
+ var g=levelDef(state.level).green,o=state.oxygen,w=state.warmth;
+ if(state.hour===1&&state.history.length===0)
+  return "Crew: \"All comfy. The plants are already growing - see what your first hour does.\"";
+ if(o>=g[0]&&o<=g[1]&&w>=g[0]&&w<=g[1])
+  return "Crew: \"Lovely. Comfy air, comfy toes. Keep it just like this.\"";
+ var bits=[];
+ if(o<g[0])bits.push("a bit stuffy in here");
+ if(o>g[1])bits.push("whoa, lots of air");
+ if(w<g[0])bits.push("brrr, a bit chilly");
+ if(w>g[1])bits.push("phew, rather toasty");
+ return "Crew: \""+bits.join(", and ")+". No rush - the ship answers slowly.\"";
+}
+function render(){
+ var def=levelDef(state.level),g=def.green;
+ $("where").textContent="Level "+def.id+" - "+def.name+" · Hour "+Math.min(state.hour,def.hours)+" of "+def.hours;
+ $("score").textContent="Comfy hours: "+greenCount(state);
+ [["o",state.oxygen],["w",state.warmth]].forEach(function(pair){
+  var p=pair[0],v=pair[1];
+  $(p+"-val").textContent=v;
+  $(p+"-needle").style.left=v+"%";
+  var zone=$(p+"-zone");zone.style.left=g[0]+"%";zone.style.width=(g[1]-g[0])+"%";
+  $(p+"-zonelabel").textContent="green "+g[0]+"-"+g[1];
+  var inside=v>=g[0]&&v<=g[1];
+  var st=$(p+"-state");
+  st.textContent=inside?"in the green":(v<g[0]?"below the green":"above the green");
+  st.className="gstate "+(inside?"in":"out");
+ });
+ $("crew").textContent=crewLine();
+ $("pending").innerHTML="The plants are growing: <strong>+"+state.pending+" oxygen</strong> arrives this hour, from last hour's lights. "+
+  "Lights you set now pay out <strong>next</strong> hour (Low +0, Steady +6, High +12).";
+ var dots=$("dots");dots.innerHTML="";
+ for(var h=1;h<=def.hours;h++){
+  var d=document.createElement("span");d.className="dot";d.textContent=h;
+  var rec=state.history[h-1];
+  if(rec)d.classList.add(rec.green?"green":"amber");
+  dots.appendChild(d);
+ }
+ var ev=def.events[state.hour];
+ var banner=$("event-banner");
+ if(ev&&state.hour<=def.hours){banner.textContent=ev.label;banner.classList.add("show");}
+ else{banner.textContent="";banner.classList.remove("show");}
+ var changed=changedCount(state);
+ $("changes").textContent="Changes this hour: "+changed+" of 2"+
+  (changed===2?" - that is the lot until next hour.":"");
+ $("btn-rewind").disabled=snapshots.length===0;
+ $("btn-next").textContent=state.hour>=def.hours?"Final hour - arrive":"Next hour";
+ /* controls */
+ var wrap=$("controls");wrap.innerHTML="";
+ CONTROLS.forEach(function(c){
+  var div=document.createElement("div");div.className="control";
+  div.innerHTML='<div class="clabel">'+c.name+'</div><div class="cdesc">'+c.desc+'</div>';
+  var seg=document.createElement("div");seg.className="seg";seg.setAttribute("role","group");
+  seg.setAttribute("aria-label",c.name);
+  SETTINGS.forEach(function(label,i){
+   var b=document.createElement("button");
+   b.type="button";b.textContent=label;
+   b.dataset.control=c.key;b.dataset.value=i;
+   b.setAttribute("aria-pressed",state.controls[c.key]===i?"true":"false");
+   b.addEventListener("click",function(){setControl(c.key,i);});
+   seg.appendChild(b);
+  });
+  div.appendChild(seg);wrap.appendChild(div);
+ });
+}
+function setControl(key,value){
+ if(state.controls[key]===value)return;
+ var wouldChange=state.hourStart[key]!==value;
+ var alreadyChanged=state.controls[key]!==state.hourStart[key];
+ if(wouldChange&&!alreadyChanged&&changedCount(state)>=2){
+  var cap=$("capmsg");
+  cap.textContent="Two changes an hour is the ship's rule - put one control back, or tap Next hour and change it then.";
+  cap.classList.add("show");blip(220);return;
+ }
+ $("capmsg").classList.remove("show");
+ state.controls[key]=value;blip(520);render();
+}
+function snapshot(){
+ return JSON.parse(JSON.stringify(state));
+}
+function nextHour(){
+ var def=levelDef(state.level);
+ snapshots.push(snapshot());
+ state=step(state);
+ $("capmsg").classList.remove("show");
+ var last=state.history[state.history.length-1];
+ blip(last.green?760:440);
+ if(state.hour>def.hours){finish();return;}
+ render();
+}
+function rewind(){
+ if(!snapshots.length)return;
+ state=snapshots.pop();
+ $("capmsg").classList.remove("show");
+ blip(330);render();
+}
+function finish(){
+ var def=levelDef(state.level);
+ var green=greenCount(state);
+ var prevBest=progress.best[def.id];
+ if(prevBest==null||green>prevBest)progress.best[def.id]=green;
+ var unlockedNow=false;
+ if(green>=8&&def.id<3&&progress.unlocked<def.id+1){
+  progress.unlocked=def.id+1;unlockedNow=true;
+ }
+ saveProgress();
+ $("end-title").textContent=def.name+" - voyage complete";
+ $("end-score").textContent=green+" of "+def.hours+" comfy hours";
+ $("end-line").textContent=green>=8
+  ?"The crew arrives comfy and smug. You were thinking an hour ahead of the ship."
+  :green>=5
+  ?"The crew arrives grumbly but fine. The trick is the plants: set the lights for the hour after next, not this one."
+  :"The crew arrives very grumbly, and very much alive. Rewind is free - try changing the lights an hour before you need the air.";
+ $("end-unlock").textContent=unlockedNow
+  ?"Level "+(def.id+1)+" - "+levelDef(def.id+1).name+" is open."
+  :(def.id<3&&progress.unlocked<def.id+1
+    ?"Eight comfy hours opens Level "+(def.id+1)+". Levels never re-lock."
+    :"");
+ $("btn-nextlevel").hidden=!(def.id<3&&progress.unlocked>=def.id+1);
+ show("screen-end");
+}
+function startLevel(id){
+ state=newState(id);snapshots=[];
+ var def=levelDef(id);
+ var items=[
+  "<strong>Plant Lights</strong> make oxygen the hour <em>after</em> you set them: Low +0, Steady +6, High +12.",
+  "<strong>Heater</strong> warms now (Low +0, Steady +4, High +9) and uses oxygen (0 / 2 / 4).",
+  "<strong>Air Vent</strong> cools now (0 / -2 / -7) and dumps oxygen (0 / 2 / 6).",
+  "Every hour, the crew breathes -6 oxygen and space leaks -4 warmth.",
+  "Green zone this voyage: <strong>"+def.green[0]+"-"+def.green[1]+"</strong> on both gauges. Eight comfy hours opens the next voyage.",
+  "Up to two control changes an hour. Rewind one hour is free and unlimited."
+ ];
+ Object.keys(def.events).forEach(function(h){
+  var ev=def.events[h];
+  if(ev.first)items.push("Hour "+h+": "+ev.label);
+ });
+ $("how-list").innerHTML=items.map(function(t){return "<li>"+t+"</li>";}).join("");
+ $("howpanel").classList.remove("show");
+ $("btn-how").setAttribute("aria-expanded","false");
+ show("screen-game");render();
+}
+$("btn-next").addEventListener("click",nextHour);
+$("btn-rewind").addEventListener("click",rewind);
+$("btn-home").addEventListener("click",function(){renderHome();show("screen-home");});
+$("btn-endhome").addEventListener("click",function(){renderHome();show("screen-home");});
+$("btn-again").addEventListener("click",function(){startLevel(state.level);});
+$("btn-nextlevel").addEventListener("click",function(){startLevel(state.level+1);});
+$("btn-how").addEventListener("click",function(){
+ var p=$("howpanel"),open=p.classList.toggle("show");
+ this.setAttribute("aria-expanded",open?"true":"false");
+});
+renderHome();
+window.__LS__={LEVELS:LEVELS,CONTROLS:CONTROLS,step:step,newState:newState,
+ greenCount:greenCount,changedCount:changedCount,isGreen:isGreen,
+ getState:function(){return state;},
+ getProgress:function(){return progress;}};
+</script>
+</body>
+</html>
