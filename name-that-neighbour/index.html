@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name That Neighbour</title>
+<style>
+  :root{
+    --sky:#FFF3D6; --roof:#C96F4A; --teal:#1F7A8C; --mustard:#E3B505;
+    --plum:#7B4B94; --ink:#33302E; --paper:#FFFDF6; --leaf:#5B8C5A;
+    --shadow:0 10px 24px rgba(51,48,46,.18);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Trebuchet MS","Segoe UI",Verdana,system-ui,sans-serif;
+    background:linear-gradient(180deg,#FFE9B8 0%,var(--sky) 34%,#F7E3BC 100%);
+    color:var(--ink); min-height:100vh; overflow-x:hidden;
+  }
+  .sun{position:fixed;top:18px;right:22px;width:74px;height:74px;border-radius:50%;
+    background:radial-gradient(circle at 40% 40%,#FFE98A,#F5B921);opacity:.9;pointer-events:none}
+  .street{position:fixed;left:0;right:0;bottom:0;height:118px;pointer-events:none;opacity:.95}
+  main{position:relative;max-width:860px;margin:0 auto;padding:18px 16px 140px}
+  .screen{display:none}
+  .screen.active{display:block;animation:fadein .35s ease}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  h1{font-size:clamp(34px,7vw,56px);line-height:1.02;margin:10px 0 6px;text-align:center;
+     letter-spacing:.5px}
+  h1 .pop{color:var(--teal)}
+  .tagline{text-align:center;font-size:clamp(17px,3.4vw,22px);font-weight:700;margin:4px 0}
+  .lede{text-align:center;font-size:16px;line-height:1.45;max-width:560px;margin:8px auto 18px}
+  .levels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+  @media (max-width:640px){.levels{grid-template-columns:1fr}}
+  .level-card{background:var(--paper);border:3px solid var(--ink);border-radius:18px;
+    padding:16px 14px 14px;text-align:left;box-shadow:var(--shadow);cursor:pointer;
+    font:inherit;color:inherit;width:100%;min-height:150px;position:relative}
+  .level-card .roofbar{height:14px;border-radius:8px;background:var(--roof);margin:-4px -2px 10px}
+  .level-card:nth-child(2) .roofbar{background:var(--teal)}
+  .level-card:nth-child(3) .roofbar{background:var(--plum)}
+  .level-card h2{margin:0 0 4px;font-size:21px}
+  .level-card p{margin:0;font-size:15px;line-height:1.4}
+  .level-card .meta{margin-top:10px;font-weight:700;font-size:14px;color:var(--teal)}
+  .level-card.locked{opacity:.62;cursor:not-allowed}
+  .howto{background:rgba(255,253,246,.88);border:2px dashed var(--roof);border-radius:16px;
+    padding:14px 18px;font-size:15px;line-height:1.5;max-width:640px;margin:0 auto}
+  .howto b{color:var(--teal)}
+  .honest{text-align:center;font-size:14px;color:#6b6259;max-width:560px;margin:16px auto 0;line-height:1.45}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+  .pill{background:var(--paper);border:2px solid var(--ink);border-radius:999px;
+    padding:7px 14px;font-weight:700;font-size:15px;min-height:40px;display:flex;align-items:center}
+  .ghostbtn{background:var(--paper);border:2px solid var(--ink);border-radius:999px;
+    padding:9px 16px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;min-height:48px}
+  .doorwrap{display:flex;justify-content:center;margin:6px 0 4px}
+  .door{width:min(340px,86vw);border:4px solid var(--ink);border-radius:170px 170px 18px 18px;
+    padding:26px 18px 0;text-align:center;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .door .knob{position:absolute;right:22px;top:58%;width:16px;height:16px;border-radius:50%;
+    background:var(--mustard);border:3px solid var(--ink)}
+  .door .number{position:absolute;left:26px;top:78px;background:var(--paper);border:2px solid var(--ink);
+    border-radius:8px;padding:2px 9px;font-weight:800;font-size:15px}
+  .neighbour{animation:popup .55s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes popup{from{transform:translateY(70px);opacity:0}to{transform:none;opacity:1}}
+  .speech{background:var(--paper);border:3px solid var(--ink);border-radius:18px;
+    padding:14px 18px;font-size:19px;line-height:1.4;text-align:center;max-width:560px;
+    margin:14px auto;min-height:64px;display:flex;align-items:center;justify-content:center}
+  .speech .who{font-weight:800;color:var(--teal)}
+  .bigbtn{display:block;margin:14px auto;background:var(--teal);color:#fff;border:3px solid var(--ink);
+    border-radius:999px;padding:14px 30px;font:inherit;font-size:19px;font-weight:800;cursor:pointer;
+    min-height:56px;box-shadow:0 5px 0 var(--ink)}
+  .bigbtn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+  .bigbtn.mustard{background:var(--mustard);color:var(--ink)}
+  .plates{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:560px;margin:12px auto}
+  .plate{background:linear-gradient(180deg,#B07D4F,#96683E);color:#FFF8E7;border:3px solid var(--ink);
+    border-radius:14px;padding:15px 10px;font:inherit;font-size:21px;font-weight:800;cursor:pointer;
+    min-height:62px;box-shadow:0 4px 0 var(--ink);letter-spacing:.4px}
+  .plate:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .plate:disabled{opacity:.45;cursor:default}
+  .plate.right{background:linear-gradient(180deg,#6FA96B,#4E7F4C)}
+  .hintrow{text-align:center;margin:6px 0}
+  .hintbtn{background:var(--paper);border:2px dashed var(--plum);color:var(--plum);
+    border-radius:999px;padding:11px 22px;font:inherit;font-size:16px;font-weight:800;
+    cursor:pointer;min-height:52px}
+  .hintbtn:disabled{opacity:.5;cursor:default}
+  .progress{text-align:center;font-size:15px;font-weight:700;color:#6b6259;margin:4px 0}
+  .recap{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:16px 0}
+  .recap .card{background:var(--paper);border:2px solid var(--ink);border-radius:14px;
+    padding:10px;text-align:center}
+  .recap .card b{display:block;font-size:17px;margin-top:4px}
+  .recap .card span{font-size:14px;line-height:1.35;display:block}
+  .score{text-align:center;font-size:22px;font-weight:800;margin:10px 0}
+  .unlock{text-align:center;font-size:18px;font-weight:800;color:var(--leaf);margin:8px 0}
+  @media (hover:hover){
+    .level-card:not(.locked):hover{transform:translateY(-3px)}
+    .plate:hover:not(:disabled){filter:brightness(1.08)}
+    .bigbtn:hover{filter:brightness(1.07)}
+    .ghostbtn:hover,.hintbtn:hover:not(:disabled){background:#FFF3D6}
+  }
+  .level-card{transition:transform .15s ease}
+</style>
+</head>
+<body>
+<div class="sun" aria-hidden="true"></div>
+<svg class="street" viewBox="0 0 1200 118" preserveAspectRatio="none" aria-hidden="true">
+  <rect x="0" y="86" width="1200" height="32" fill="#8A7B68"/>
+  <rect x="0" y="80" width="1200" height="8" fill="#A08B72"/>
+  <g>
+    <rect x="30" y="34" width="130" height="52" fill="#F2C894"/><polygon points="20,36 95,6 170,36" fill="#C96F4A"/>
+    <rect x="210" y="40" width="120" height="46" fill="#F7DFB2"/><polygon points="200,42 270,14 340,42" fill="#1F7A8C"/>
+    <rect x="380" y="30" width="140" height="56" fill="#EFC3A0"/><polygon points="368,32 450,2 532,32" fill="#7B4B94"/>
+    <rect x="570" y="42" width="120" height="44" fill="#F2C894"/><polygon points="560,44 630,16 700,44" fill="#C96F4A"/>
+    <rect x="740" y="34" width="130" height="52" fill="#F7DFB2"/><polygon points="730,36 805,8 880,36" fill="#5B8C5A"/>
+    <rect x="920" y="40" width="120" height="46" fill="#EFC3A0"/><polygon points="910,42 980,14 1050,42" fill="#E3B505"/>
+    <rect x="1080" y="32" width="110" height="54" fill="#F2C894"/><polygon points="1070,34 1135,6 1200,34" fill="#1F7A8C"/>
+  </g>
+</svg>
+<main>
+  <!-- HOME -->
+  <section id="screen-home" class="screen active">
+    <h1>Name That <span class="pop">Neighbour</span></h1>
+    <p class="tagline">New street, new faces. Can you greet everyone by name?</p>
+    <p class="lede">Meet the neighbours, remember who is who, and say hello -
+      hats may change, neighbours do not.</p>
+    <div class="levels" id="level-list"></div>
+    <div class="howto">
+      <b>How to play:</b> meet each neighbour at their front door, then greet
+      everyone by tapping the right nameplate over three rounds. Stuck?
+      <b>Remind me...</b> always tells you their memorable trait - it only
+      costs that neighbour's clean mark. A clean greeting is first try, no hint.
+    </div>
+    <p class="honest">A toy street for practising linking a name and a trait to a face.
+      It makes no promises about remembering real people's names - but the
+      neighbours are very patient.</p>
+  </section>
+
+  <!-- INTRO / GREET share the door -->
+  <section id="screen-play" class="screen">
+    <div class="topbar">
+      <span class="pill" id="play-pill">Level 1</span>
+      <button class="ghostbtn" id="btn-home" type="button">Back to street</button>
+    </div>
+    <p class="progress" id="play-progress"></p>
+    <div class="doorwrap"><div class="door" id="door">
+      <span class="number" id="door-number">1</span>
+      <span class="knob" aria-hidden="true"></span>
+      <div class="neighbour" id="neighbour"></div>
+    </div></div>
+    <div class="speech" id="speech" aria-live="polite"></div>
+    <div id="action-zone"></div>
+  </section>
+
+  <!-- ROUND BREAK -->
+  <section id="screen-break" class="screen">
+    <h1 id="break-title">Round 2</h1>
+    <p class="lede" id="break-text"></p>
+    <button class="bigbtn" id="btn-break" type="button">Ready when you are</button>
+  </section>
+
+  <!-- END -->
+  <section id="screen-end" class="screen">
+    <h1>Everyone greeted!</h1>
+    <p class="score" id="end-score"></p>
+    <p class="unlock" id="end-unlock"></p>
+    <p class="lede" id="end-text"></p>
+    <div class="recap" id="end-recap"></div>
+    <button class="bigbtn mustard" id="btn-again" type="button">Walk the street again</button>
+    <button class="bigbtn" id="btn-end-home" type="button">Back to street</button>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ---------- Neighbour pool: 24 fixed characters ----------
+   face = skin + hairStyle + hairColor + glasses + freckles + brows + mouth.
+   hat is an accessory: it may change at Level 2+, the face never does. */
+const POOL = [
+ {name:"Marta", trait:"grows giant tomatoes", pair:"tomato", skin:"#F2C49B", hair:"bun", hairColor:"#4A2C1A", glasses:"none", freckles:true, hat:"sun", door:"#1F7A8C", shirt:"#C96F4A", mouth:"smile"},
+ {name:"Marco", trait:"makes tomato soup for the whole street", pair:"tomato", skin:"#E8B088", hair:"curly", hairColor:"#2B2B2B", glasses:"round", freckles:false, hat:"cap", door:"#E3B505", shirt:"#1F7A8C", mouth:"grin"},
+ {name:"Bruno", trait:"teaches his parrot to whistle", pair:"bird", skin:"#C68863", hair:"spiky", hairColor:"#1E1E1E", glasses:"none", freckles:false, hat:"none", door:"#7B4B94", shirt:"#E3B505", mouth:"grin"},
+ {name:"Bella", trait:"sings duets with her budgie", pair:"bird", skin:"#F7D7B5", hair:"long", hairColor:"#B5541E", glasses:"square", freckles:true, hat:"sun", door:"#C96F4A", shirt:"#7B4B94", mouth:"smile"},
+ {name:"Priya", trait:"flies a kite shaped like a dragon", pair:"kite", skin:"#A96B44", hair:"long", hairColor:"#191919", glasses:"none", freckles:false, hat:"none", door:"#5B8C5A", shirt:"#E3B505", mouth:"smile"},
+ {name:"Pablo", trait:"builds kites from old umbrellas", pair:"kite", skin:"#E0A878", hair:"mop", hairColor:"#5A3A1E", glasses:"round", freckles:true, hat:"straw", door:"#1F7A8C", shirt:"#5B8C5A", mouth:"grin"},
+ {name:"Aunty Rosa", trait:"bakes lemon cake every Sunday", skin:"#F2C49B", hair:"bun", hairColor:"#C9C9C9", glasses:"round", freckles:false, hat:"none", door:"#C96F4A", shirt:"#7B4B94", mouth:"smile"},
+ {name:"Kenji", trait:"grows bonsai trees on his balcony", skin:"#F0C8A0", hair:"mop", hairColor:"#222222", glasses:"square", freckles:false, hat:"cap", door:"#1F7A8C", shirt:"#33302E", mouth:"smile"},
+ {name:"Fatima", trait:"paints stars on her letterbox", skin:"#B07A4F", hair:"long", hairColor:"#2E1B10", glasses:"none", freckles:false, hat:"sun", door:"#7B4B94", shirt:"#1F7A8C", mouth:"smile"},
+ {name:"Oscar", trait:"collects bottle caps from every beach", skin:"#F7D7B5", hair:"spiky", hairColor:"#D9A441", glasses:"none", freckles:true, hat:"cap", door:"#E3B505", shirt:"#C96F4A", mouth:"grin"},
+ {name:"Ingrid", trait:"knits jumpers for the street's dogs", skin:"#FBE3C8", hair:"bun", hairColor:"#E8D9A0", glasses:"square", freckles:false, hat:"beanie", door:"#5B8C5A", shirt:"#C96F4A", mouth:"smile"},
+ {name:"Tariq", trait:"fixes bicycles for free on Saturdays", skin:"#8C5A38", hair:"curly", hairColor:"#141414", glasses:"none", freckles:false, hat:"none", door:"#E3B505", shirt:"#1F7A8C", mouth:"grin"},
+ {name:"Mei", trait:"keeps bees and shares the honey", skin:"#F5CF9F", hair:"bob", hairColor:"#1C1C1C", glasses:"round", freckles:false, hat:"straw", door:"#C96F4A", shirt:"#5B8C5A", mouth:"smile"},
+ {name:"Hugo", trait:"plays the trumpet at sunset", skin:"#D99E6E", hair:"mop", hairColor:"#3A2415", glasses:"none", freckles:true, hat:"none", door:"#7B4B94", shirt:"#E3B505", mouth:"grin"},
+ {name:"Zara", trait:"skateboards to the shops in a sunhat", skin:"#C68863", hair:"curly", hairColor:"#6E3410", glasses:"square", freckles:true, hat:"sun", door:"#1F7A8C", shirt:"#C96F4A", mouth:"grin"},
+ {name:"Felix", trait:"grows sunflowers taller than his fence", skin:"#F2C49B", hair:"spiky", hairColor:"#8A4B1F", glasses:"round", freckles:true, hat:"straw", door:"#5B8C5A", shirt:"#7B4B94", mouth:"smile"},
+ {name:"Nadia", trait:"tells stories with shadow puppets", skin:"#A96B44", hair:"bob", hairColor:"#241611", glasses:"none", freckles:false, hat:"none", door:"#E3B505", shirt:"#7B4B94", mouth:"smile"},
+ {name:"George", trait:"walks three very small dogs at once", skin:"#EBC39C", hair:"bald", hairColor:"#B9B9B9", glasses:"round", freckles:false, hat:"cap", door:"#C96F4A", shirt:"#1F7A8C", mouth:"smile"},
+ {name:"Lila", trait:"plants flowers in old teapots", skin:"#F7D7B5", hair:"long", hairColor:"#7A3E14", glasses:"none", freckles:true, hat:"sun", door:"#7B4B94", shirt:"#5B8C5A", mouth:"smile"},
+ {name:"Samir", trait:"makes the best mint tea on the street", skin:"#9C6642", hair:"mop", hairColor:"#101010", glasses:"square", freckles:false, hat:"none", door:"#1F7A8C", shirt:"#E3B505", mouth:"grin"},
+ {name:"Elsie", trait:"feeds the magpies and names them all", skin:"#FBE3C8", hair:"bun", hairColor:"#EDEDED", glasses:"round", freckles:false, hat:"straw", door:"#5B8C5A", shirt:"#C96F4A", mouth:"smile"},
+ {name:"Diego", trait:"juggles oranges at the bus stop", skin:"#C98A5A", hair:"curly", hairColor:"#20140C", glasses:"none", freckles:false, hat:"beanie", door:"#E3B505", shirt:"#C96F4A", mouth:"grin"},
+ {name:"Aiko", trait:"folds paper cranes for every birthday", skin:"#F5CF9F", hair:"bob", hairColor:"#2A2A3A", glasses:"square", freckles:true, hat:"none", door:"#7B4B94", shirt:"#1F7A8C", mouth:"smile"},
+ {name:"Walter", trait:"builds model ships in bottles", skin:"#E8B088", hair:"bald", hairColor:"#8F8F8F", glasses:"square", freckles:false, hat:"none", door:"#1F7A8C", shirt:"#5B8C5A", mouth:"smile"}
+];
+const HATS = ["none","sun","cap","straw","beanie","party"];
+const HAT_COLORS = {sun:"#E3B505",cap:"#C96F4A",straw:"#E8D9A0",beanie:"#7B4B94",party:"#1F7A8C"};
+const LEVELS = [
+ {n:1, title:"New Street", count:4, unlockClean:3, changeAccessories:false, similarPair:false,
+  blurb:"Four neighbours, same look every time."},
+ {n:2, title:"Street Party", count:6, unlockClean:5, changeAccessories:true, similarPair:false,
+  blurb:"Six neighbours - and hats and glasses may change between rounds."},
+ {n:3, title:"Whole Block", count:8, unlockClean:7, changeAccessories:true, similarPair:true,
+  blurb:"Eight neighbours, including two who are easy to mix up."}
+];
+
+/* ---------- seeded random ( ?seed= for repeatable tests ) ---------- */
+const params = new URLSearchParams(location.search);
+let seed = parseInt(params.get("seed") || "", 10);
+if (!Number.isFinite(seed)) seed = Math.floor(Math.random() * 1e9);
+function rnd(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+function shuffle(a){ const x = a.slice(); for (let i = x.length - 1; i > 0; i--){
+  const j = Math.floor(rnd() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; }
+
+/* ---------- face drawing ---------- */
+function faceSVG(p, hat, glasses){
+  const hc = p.hairColor;
+  let hair = "";
+  if (p.hair === "bun") hair = `<circle cx="100" cy="26" r="17" fill="${hc}"/><path d="M48 78 Q46 30 100 28 Q154 30 152 78 Q140 52 100 50 Q60 52 48 78Z" fill="${hc}"/>`;
+  if (p.hair === "curly") hair = [58,78,100,122,142].map(x =>
+    `<circle cx="${x}" cy="${x===100?34:44}" r="19" fill="${hc}"/>`).join("");
+  if (p.hair === "spiky") hair = `<path d="M52 74 L62 34 L80 58 L96 26 L112 56 L130 32 L142 62 L150 74 Q100 50 52 74Z" fill="${hc}"/>`;
+  if (p.hair === "long") hair = `<path d="M44 150 L44 72 Q46 26 100 26 Q154 26 156 72 L156 150 L128 150 L128 84 Q100 56 72 84 L72 150Z" fill="${hc}"/>`;
+  if (p.hair === "mop") hair = `<path d="M48 80 Q44 28 100 26 Q156 28 152 80 Q138 58 122 66 Q108 52 92 64 Q72 52 60 68 Q52 76 48 80Z" fill="${hc}"/>`;
+  if (p.hair === "bob") hair = `<path d="M46 128 L46 74 Q48 28 100 28 Q152 28 154 74 L154 128 L126 128 L126 80 Q100 54 74 80 L74 128Z" fill="${hc}"/>`;
+  if (p.hair === "bald") hair = `<path d="M50 84 Q46 58 62 44 L66 66 Q56 72 54 88Z" fill="${hc}"/><path d="M150 84 Q154 58 138 44 L134 66 Q144 72 146 88Z" fill="${hc}"/>`;
+  const freckles = p.freckles
+    ? [[72,108],[82,112],[118,112],[128,108],[100,114]].map(([x,y]) =>
+      `<circle cx="${x}" cy="${y}" r="2.4" fill="#B5713F" opacity=".75"/>`).join("") : "";
+  let specs = "";
+  if (glasses === "round") specs = `<g fill="none" stroke="#33302E" stroke-width="4">
+    <circle cx="76" cy="94" r="17"/><circle cx="124" cy="94" r="17"/>
+    <path d="M93 94 L107 94"/></g>`;
+  if (glasses === "square") specs = `<g fill="none" stroke="#33302E" stroke-width="4">
+    <rect x="58" y="78" width="36" height="30" rx="6"/><rect x="106" y="78" width="36" height="30" rx="6"/>
+    <path d="M94 90 L106 90"/></g>`;
+  let hatSvg = "";
+  const hcol = HAT_COLORS[hat] || "#E3B505";
+  if (hat === "sun" || hat === "straw") hatSvg =
+    `<ellipse cx="100" cy="52" rx="72" ry="15" fill="${hcol}" stroke="#33302E" stroke-width="3"/>
+     <path d="M64 52 Q68 18 100 18 Q132 18 136 52Z" fill="${hcol}" stroke="#33302E" stroke-width="3"/>`;
+  if (hat === "cap") hatSvg =
+    `<path d="M56 58 Q60 24 100 24 Q140 24 144 58Z" fill="${hcol}" stroke="#33302E" stroke-width="3"/>
+     <path d="M100 56 L168 62 Q170 74 150 72 L100 66Z" fill="${hcol}" stroke="#33302E" stroke-width="3"/>`;
+  if (hat === "beanie") hatSvg =
+    `<path d="M52 62 Q54 22 100 22 Q146 22 148 62Z" fill="${hcol}" stroke="#33302E" stroke-width="3"/>
+     <rect x="50" y="56" width="100" height="15" rx="7" fill="${hcol}" stroke="#33302E" stroke-width="3"/>
+     <circle cx="100" cy="18" r="10" fill="#FFFDF6" stroke="#33302E" stroke-width="3"/>`;
+  if (hat === "party") hatSvg =
+    `<polygon points="100,2 76,56 124,56" fill="${hcol}" stroke="#33302E" stroke-width="3"/>
+     <circle cx="100" cy="8" r="8" fill="#E3B505" stroke="#33302E" stroke-width="3"/>`;
+  const mouth = p.mouth === "grin"
+    ? `<path d="M80 124 Q100 146 120 124 Q100 134 80 124Z" fill="#7A3B2E"/>`
+    : `<path d="M82 126 Q100 140 118 126" fill="none" stroke="#7A3B2E" stroke-width="4" stroke-linecap="round"/>`;
+  return `<svg viewBox="0 0 200 210" width="210" height="220" role="img"
+      aria-label="A neighbour at their front door">
+    <path d="M38 210 Q44 164 100 160 Q156 164 162 210Z" fill="${p.shirt}" stroke="#33302E" stroke-width="3"/>
+    <rect x="88" y="140" width="24" height="28" rx="8" fill="${p.skin}"/>
+    <ellipse cx="100" cy="94" rx="54" ry="60" fill="${p.skin}" stroke="#33302E" stroke-width="3"/>
+    ${hair}
+    <path d="M64 82 Q76 76 88 82" fill="none" stroke="#33302E" stroke-width="4" stroke-linecap="round"/>
+    <path d="M112 82 Q124 76 136 82" fill="none" stroke="#33302E" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="76" cy="96" r="5" fill="#33302E"/><circle cx="124" cy="96" r="5" fill="#33302E"/>
+    <path d="M100 100 Q106 112 98 116" fill="none" stroke="#B5713F" stroke-width="3.5" stroke-linecap="round"/>
+    ${freckles}${mouth}
+    <circle cx="64" cy="116" r="8" fill="#F2A08A" opacity=".55"/>
+    <circle cx="136" cy="116" r="8" fill="#F2A08A" opacity=".55"/>
+    ${specs}${hatSvg}
+  </svg>`;
+}
+
+/* ---------- state ---------- */
+const $ = id => document.getElementById(id);
+let unlocked = 1;
+try { unlocked = Math.max(1, Math.min(3, parseInt(localStorage.getItem("ntn-unlocked") || "1", 10) || 1)); } catch (e) {}
+let G = null; // current game
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  window.scrollTo(0, 0);
+}
+function renderHome(){
+  $("level-list").innerHTML = LEVELS.map(L => {
+    const locked = L.n > unlocked;
+    return `<button type="button" class="level-card${locked ? " locked" : ""}"
+        data-level="${L.n}" ${locked ? "disabled" : ""}>
+      <div class="roofbar"></div>
+      <h2>Level ${L.n} - ${L.title}</h2>
+      <p>${L.blurb}</p>
+      <p class="meta">${locked
+        ? "Locked - greet " + LEVELS[L.n - 2].unlockClean + " of " + LEVELS[L.n - 2].count +
+          " cleanly in the final round of Level " + (L.n - 1) + " to open this street"
+        : L.count + " neighbours, 3 rounds"}</p>
+    </button>`;
+  }).join("");
+  document.querySelectorAll(".level-card:not(.locked)").forEach(b =>
+    b.addEventListener("click", () => startGame(parseInt(b.dataset.level, 10))));
+  show("screen-home");
+}
+
+function pickNeighbours(L){
+  let chosen;
+  if (L.similarPair){
+    const pairs = ["tomato", "bird", "kite"];
+    const pair = pairs[Math.floor(rnd() * pairs.length)];
+    const both = POOL.filter(p => p.pair === pair);
+    const rest = shuffle(POOL.filter(p => p.pair !== pair)).slice(0, L.count - 2);
+    chosen = shuffle(both.concat(rest));
+  } else {
+    // avoid putting both members of a similar pair on an easier street
+    const seenPairs = new Set(); const bag = [];
+    for (const p of shuffle(POOL)){
+      if (p.pair && seenPairs.has(p.pair)) continue;
+      if (p.pair) seenPairs.add(p.pair);
+      bag.push(p);
+      if (bag.length === L.count) break;
+    }
+    chosen = bag;
+  }
+  return chosen.map((p, i) => ({...p, house: i + 1}));
+}
+
+function accessoriesFor(person, round){
+  if (!G.level.changeAccessories || round === 1)
+    return {hat: person.hat, glasses: person.glasses};
+  // rounds 2-3: a different hat, and glasses change for many neighbours.
+  // The face underneath (skin, hair, freckles, mouth) never changes.
+  const others = HATS.filter(h => h !== person.hat);
+  const hat = others[(person.house + round * 2) % others.length];
+  let glasses = person.glasses;
+  if ((person.house + round) % 2 === 0)
+    glasses = person.glasses === "none" ? (person.house % 2 ? "round" : "square") : "none";
+  return {hat, glasses};
+}
+
+function startGame(levelN){
+  const L = LEVELS[levelN - 1];
+  G = {level: L, people: pickNeighbours(L), phase: "intro", introIdx: 0,
+       round: 0, queue: [], current: null, hintUsed: false, wrongs: {},
+       cleanTotal: 0, cleanByRound: [0, 0, 0], greeted: 0};
+  $("play-pill").textContent = "Level " + L.n + " - " + L.title;
+  show("screen-play");
+  showIntro();
+}
+
+function doorFor(person, round){
+  const acc = accessoriesFor(person, round);
+  $("door").style.background = person.door;
+  $("door-number").textContent = person.house;
+  const n = $("neighbour");
+  n.classList.remove("neighbour"); void n.offsetWidth; n.classList.add("neighbour");
+  n.innerHTML = faceSVG(person, acc.hat, acc.glasses);
+  return acc;
+}
+
+function showIntro(){
+  const p = G.people[G.introIdx];
+  doorFor(p, 1);
+  $("play-progress").textContent =
+    "Meeting the neighbours - " + (G.introIdx + 1) + " of " + G.people.length;
+  $("speech").innerHTML =
+    `G'day! I'm <span class="who">${p.name}</span> - ${p.trait}.`;
+  $("action-zone").innerHTML =
+    `<button type="button" class="bigbtn" id="btn-meet">Nice to meet you, ${p.name}</button>`;
+  $("btn-meet").addEventListener("click", () => {
+    G.introIdx++;
+    if (G.introIdx < G.people.length) showIntro();
+    else startRound(1);
+  });
+}
+
+function startRound(r){
+  G.round = r; G.phase = "greet";
+  G.queue = shuffle(G.people.map(p => p.name));
+  G.wrongs = {};
+  nextGreeting();
+}
+
+function nextGreeting(){
+  if (!G.queue.length){
+    if (G.round < 3){
+      $("break-title").textContent = "Round " + (G.round + 1) + " of 3";
+      $("break-text").textContent = G.level.changeAccessories
+        ? "Everyone pops out again - and this time some hats and glasses have changed. The faces have not."
+        : "Everyone pops out again, in a new order. Same friendly faces.";
+      show("screen-break");
+    } else endGame();
+    return;
+  }
+  const name = G.queue.shift();
+  G.current = G.people.find(p => p.name === name);
+  G.hintUsed = false;
+  show("screen-play");
+  doorFor(G.current, G.round);
+  const done = G.people.length - G.queue.length - 1;
+  $("play-progress").textContent =
+    "Round " + G.round + " of 3 - greeting " + (done + 1) + " of " + G.people.length +
+    " - clean greetings so far: " + G.cleanTotal;
+  $("speech").textContent = "Hello again! Who am I?";
+  const others = shuffle(G.people.filter(p => p.name !== name)).slice(0, 3);
+  const options = shuffle([G.current].concat(others));
+  $("action-zone").innerHTML =
+    `<div class="plates">${options.map(o =>
+      `<button type="button" class="plate" data-name="${o.name}">${o.name}</button>`).join("")}
+     </div>
+     <div class="hintrow"><button type="button" class="hintbtn" id="btn-hint">Remind me...</button></div>`;
+  document.querySelectorAll(".plate").forEach(b =>
+    b.addEventListener("click", () => answer(b)));
+  $("btn-hint").addEventListener("click", () => {
+    G.hintUsed = true;
+    $("speech").innerHTML =
+      `Psst - I'm the one who <span class="who">${G.current.trait}</span>.`;
+    $("btn-hint").disabled = true;
+  });
+}
+
+function answer(btn){
+  const p = G.current;
+  if (btn.dataset.name === p.name){
+    const clean = !G.hintUsed && !(G.wrongs[p.name] > 0);
+    if (clean){ G.cleanTotal++; G.cleanByRound[G.round - 1]++; }
+    btn.classList.add("right");
+    document.querySelectorAll(".plate").forEach(b => b.disabled = true);
+    const hb = $("btn-hint"); if (hb) hb.disabled = true;
+    $("speech").innerHTML = clean
+      ? `That's me - <span class="who">${p.name}</span>! Lovely to be remembered.`
+      : `That's me - <span class="who">${p.name}</span>, ${p.trait}.`;
+    $("action-zone").insertAdjacentHTML("beforeend",
+      `<button type="button" class="bigbtn" id="btn-next">Next neighbour</button>`);
+    $("btn-next").addEventListener("click", nextGreeting);
+  } else {
+    G.wrongs[p.name] = (G.wrongs[p.name] || 0) + 1;
+    btn.disabled = true;
+    $("speech").innerHTML =
+      `Ha! Not quite - I'm <span class="who">${p.name}</span> - ${p.trait}, remember?`;
+    const requeue = G.wrongs[p.name] <= 2;
+    $("action-zone").insertAdjacentHTML("beforeend",
+      `<button type="button" class="bigbtn mustard" id="btn-later">${
+        requeue ? "See you again soon, " + p.name : "Off inside for a cuppa, " + p.name}</button>`);
+    document.querySelectorAll(".plate").forEach(b => b.disabled = true);
+    const hb = $("btn-hint"); if (hb) hb.disabled = true;
+    $("btn-later").addEventListener("click", () => {
+      if (requeue) G.queue.push(p.name); // pops back later this round; nobody is eliminated
+      nextGreeting();
+    });
+  }
+}
+
+function endGame(){
+  G.phase = "end";
+  const L = G.level;
+  const finalClean = G.cleanByRound[2];
+  const maxClean = L.count * 3;
+  $("end-score").textContent =
+    "Clean greetings: " + G.cleanTotal + " of " + maxClean +
+    " (final round: " + finalClean + " of " + L.count + ")";
+  let unlockMsg = "";
+  if (L.n < 3 && finalClean >= L.unlockClean){
+    if (unlocked < L.n + 1){
+      unlocked = L.n + 1;
+      try { localStorage.setItem("ntn-unlocked", String(unlocked)); } catch (e) {}
+    }
+    unlockMsg = "Level " + (L.n + 1) + " - " + LEVELS[L.n].title + " is open!";
+  } else if (L.n < 3){
+    unlockMsg = "Greet " + L.unlockClean + " of " + L.count +
+      " cleanly in the final round to open Level " + (L.n + 1) + ".";
+  } else {
+    unlockMsg = "The whole block, greeted by name. The street is yours.";
+  }
+  $("end-unlock").textContent = unlockMsg;
+  $("end-text").textContent =
+    "Here is everyone you met - say their name and trait out loud once more, it helps them stick.";
+  $("end-recap").innerHTML = G.people.map(p =>
+    `<div class="card">${faceSVG(p, p.hat, p.glasses).replace('width="210" height="220"', 'width="96" height="101"')}
+     <b>${p.name}</b><span>${p.trait}</span></div>`).join("");
+  show("screen-end");
+}
+
+$("btn-home").addEventListener("click", renderHome);
+$("btn-end-home").addEventListener("click", renderHome);
+$("btn-again").addEventListener("click", () => startGame(G.level.n));
+$("btn-break").addEventListener("click", () => startRound(G.round + 1));
+
+renderHome();
+
+/* Tester hooks: read-only state for the tester loop. */
+window.__NTN__ = {
+  POOL, LEVELS, faceSVG, accessoriesFor,
+  getState: () => G ? {
+    phase: G.phase, level: G.level.n, round: G.round,
+    people: G.people.map(p => p.name),
+    current: G.current ? G.current.name : null,
+    queue: G.queue.slice(), hintUsed: G.hintUsed,
+    cleanTotal: G.cleanTotal, cleanByRound: G.cleanByRound.slice(),
+    unlocked
+  } : {phase: "home", unlocked}
+};
+</script>
+</body>
+</html>
