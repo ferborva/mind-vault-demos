@@ -308,7 +308,15 @@ function pickNeighbours(L){
     const pairs = ["tomato", "bird", "kite"];
     const pair = pairs[Math.floor(rnd() * pairs.length)];
     const both = POOL.filter(p => p.pair === pair);
-    const rest = shuffle(POOL.filter(p => p.pair !== pair)).slice(0, L.count - 2);
+    // fill the rest without completing a second similar pair (#74):
+    // at most one member of each other pair may join the street
+    const seenPairs = new Set(); const rest = [];
+    for (const p of shuffle(POOL.filter(p => p.pair !== pair))){
+      if (p.pair && seenPairs.has(p.pair)) continue;
+      if (p.pair) seenPairs.add(p.pair);
+      rest.push(p);
+      if (rest.length === L.count - 2) break;
+    }
     chosen = shuffle(both.concat(rest));
   } else {
     // avoid putting both members of a similar pair on an easier street
