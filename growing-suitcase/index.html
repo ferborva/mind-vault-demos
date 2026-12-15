@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Growing Suitcase</title>
+<style>
+  :root{
+    --tan:#B08968; --tan-dark:#8A6A4F; --cream:#FAF3E3; --paper:#FFF9EC;
+    --red:#C0392B; --teal:#1D7874; --mustard:#E9C46A; --ink:#3B2A20;
+    --muted:#7A6753; --line:#E3D3B8;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:Georgia,"Times New Roman",serif; color:var(--ink);
+    background:
+      repeating-conic-gradient(from -90deg at 50% -10%, rgba(233,196,106,.16) 0deg 6deg, rgba(233,196,106,0) 6deg 12deg),
+      var(--cream);
+    min-height:100vh;
+  }
+  button{font-family:inherit; cursor:pointer;}
+  button:disabled{cursor:default; opacity:.55;}
+  .wrap{max-width:900px; margin:0 auto; padding:14px 14px 28px;}
+  .screen{display:none;}
+  .screen.active{display:block;}
+
+  /* ---------- home ---------- */
+  .poster{
+    border:3px solid var(--tan); border-radius:18px; background:var(--paper);
+    padding:20px 18px 16px; text-align:center; position:relative; overflow:hidden;
+    box-shadow:0 6px 0 rgba(176,137,104,.35);
+  }
+  .poster::before{content:""; position:absolute; inset:7px; border:1.5px dashed var(--tan);
+    border-radius:12px; pointer-events:none;}
+  .kicker{letter-spacing:.28em; font-size:13px; color:var(--teal); font-weight:bold; text-transform:uppercase;}
+  h1{margin:6px 0 2px; font-size:clamp(34px,7vw,56px); line-height:1.02; color:var(--red);
+     text-transform:uppercase; letter-spacing:.02em;}
+  .tagline{font-size:clamp(17px,3.4vw,22px); font-style:italic; color:var(--teal); margin:4px 0 8px;}
+  .lede{font-size:17px; line-height:1.45; max-width:560px; margin:0 auto 6px;}
+  .honest{font-size:14px; color:var(--muted); max-width:560px; margin:0 auto; line-height:1.45;}
+  .suitcase-art{margin:14px auto 4px; width:min(430px,92%); position:relative;}
+  .case-body{background:linear-gradient(180deg,#C29B77,var(--tan) 55%,var(--tan-dark));
+    border:3px solid var(--tan-dark); border-radius:16px; height:118px; position:relative;
+    box-shadow:inset 0 0 0 4px rgba(250,243,227,.25);}
+  .case-body::before,.case-body::after{content:""; position:absolute; top:0; bottom:0; width:26px;
+    background:rgba(59,42,32,.28); border-left:2px dashed rgba(250,243,227,.6); border-right:2px dashed rgba(250,243,227,.6);}
+  .case-body::before{left:52px;} .case-body::after{right:52px;}
+  .case-handle{width:130px; height:30px; border:7px solid var(--tan-dark); border-bottom:none;
+    border-radius:60px 60px 0 0; margin:0 auto -4px;}
+  .sticker{position:absolute; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    text-align:center; font-weight:bold; color:#fff; line-height:1.05; padding:6px;
+    border:2.5px dashed rgba(255,255,255,.85); z-index:2;}
+  .sticker.s1{width:86px;height:86px;background:var(--red); left:16px; top:14px; transform:rotate(-9deg); font-size:13px;}
+  .sticker.s2{width:92px;height:92px;background:var(--teal); left:50%; margin-left:-46px; top:10px; transform:rotate(5deg); font-size:13px;}
+  .sticker.s3{width:86px;height:86px;background:#B8860B; right:16px; top:14px; transform:rotate(10deg); font-size:13px;}
+  .sticker.locked{background:#C9B99B; color:#6E5B45; opacity:.75;}
+  .setup{margin-top:16px; background:var(--paper); border:2px solid var(--line); border-radius:16px; padding:16px;}
+  .setup h2{margin:0 0 10px; font-size:20px; color:var(--teal);}
+  .row-label{font-size:14px; font-weight:bold; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:14px 0 7px;}
+  .row-label:first-of-type{margin-top:0;}
+  .chip-row{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{min-height:48px; padding:10px 18px; border-radius:999px; border:2.5px solid var(--tan);
+    background:#fff; color:var(--ink); font-size:16px; font-weight:bold;}
+  .chip[aria-pressed="true"]{background:var(--teal); border-color:var(--teal); color:#fff;}
+  .levels{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+  .level-card{text-align:left; border:3px solid var(--tan); background:#fff; border-radius:14px;
+    padding:12px; min-height:118px; color:var(--ink);}
+  .level-card[aria-pressed="true"]{border-color:var(--red); background:#FDF0E4; box-shadow:0 4px 0 rgba(192,57,43,.35);}
+  .level-card .lv{font-size:13px; letter-spacing:.14em; text-transform:uppercase; color:var(--teal); font-weight:bold;}
+  .level-card .nm{font-size:20px; font-weight:bold; margin:2px 0 4px; line-height:1.1;}
+  .level-card .ds{font-size:14px; line-height:1.35; color:var(--muted);}
+  .level-card .best{font-size:14px; font-weight:bold; color:var(--red); margin-top:6px;}
+  .names{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:9px;}
+  .names label{font-size:14px; font-weight:bold; color:var(--muted); display:block;}
+  .names input{width:100%; margin-top:4px; min-height:48px; padding:10px 12px; font-size:17px;
+    font-family:inherit; border:2px solid var(--line); border-radius:10px; background:#fff; color:var(--ink);}
+  .start-btn{display:block; width:100%; margin-top:18px; min-height:60px; border:none; border-radius:14px;
+    background:var(--red); color:#fff; font-size:22px; font-weight:bold; letter-spacing:.03em;
+    box-shadow:0 5px 0 #8E2A20;}
+  .how{margin-top:14px; font-size:15px; line-height:1.55; color:var(--ink);}
+  .how li{margin-bottom:4px;}
+
+  /* ---------- game ---------- */
+  .banner{background:var(--teal); color:#fff; border-radius:14px; padding:11px 16px; text-align:center;
+    box-shadow:0 4px 0 rgba(29,120,116,.4);}
+  #banner{font-size:clamp(20px,4.6vw,27px); font-weight:bold; line-height:1.15;}
+  #phase-line{font-size:15px; opacity:.95; margin-top:2px;}
+  .case-strip{margin-top:10px; background:var(--paper); border:2.5px solid var(--tan); border-radius:14px;
+    padding:9px 14px 11px; position:relative;}
+  .case-strip .strip-top{display:flex; justify-content:space-between; align-items:baseline; gap:10px;}
+  #progress-line{font-size:16px; font-weight:bold;}
+  #level-line{font-size:14px; color:var(--muted); font-weight:bold; white-space:nowrap;}
+  .slots{display:flex; gap:4px; margin-top:7px;}
+  .slot{flex:1; height:16px; border-radius:5px; border:2px solid var(--tan); background:#fff;}
+  .slot.full{background:var(--mustard); border-color:#C79A2E;}
+  .slot.full:nth-child(3n){background:var(--red); border-color:#8E2A20;}
+  .slot.full:nth-child(3n+2){background:var(--teal); border-color:#145653;}
+  #tray{display:grid; gap:8px; margin-top:12px;}
+  #tray.add{grid-template-columns:repeat(3,1fr);}
+  #tray.repeat{grid-template-columns:repeat(5,1fr);}
+  .card{border:2.5px solid var(--tan); background:#fff; border-radius:13px; padding:8px 4px 7px;
+    min-height:78px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    color:var(--ink); position:relative; transition:transform .12s ease, background .12s ease;}
+  .card .emo{font-size:30px; line-height:1.1;}
+  .card .cname{font-size:14px; font-weight:bold; line-height:1.15; text-align:center;}
+  .card.done{background:#E7F2F0; border-color:var(--teal); opacity:.85;}
+  .card.done .pos{position:absolute; top:4px; left:6px; background:var(--teal); color:#fff;
+    border-radius:50%; width:22px; height:22px; font-size:13px; font-weight:bold;
+    display:flex; align-items:center; justify-content:center;}
+  .controls{display:flex; gap:10px; margin-top:12px;}
+  .ctl{flex:1; min-height:54px; border-radius:12px; font-size:17px; font-weight:bold; border:2.5px solid var(--tan);
+    background:var(--paper); color:var(--ink);}
+  #btn-peek{background:var(--mustard); border-color:#C79A2E;}
+  #btn-close{background:#fff; color:var(--red); border-color:var(--red);}
+  .ctl[hidden]{display:none;}
+
+  /* ---------- overlays ---------- */
+  .overlay{position:fixed; inset:0; background:rgba(59,42,32,.55); display:none;
+    align-items:center; justify-content:center; padding:16px; z-index:20;}
+  .overlay.open{display:flex;}
+  .sheet{background:var(--paper); border:3px solid var(--tan); border-radius:18px; max-width:560px; width:100%;
+    padding:24px 20px; text-align:center; max-height:92vh; overflow:auto; box-shadow:0 10px 30px rgba(0,0,0,.3);}
+  .sheet h2{margin:0 0 8px; font-size:clamp(26px,6vw,36px); color:var(--red); line-height:1.12;}
+  .sheet .big-emo{font-size:64px; line-height:1.1;}
+  .sheet p{font-size:17px; line-height:1.5; margin:8px 0;}
+  .sheet .btn-col{display:flex; flex-direction:column; gap:10px; margin-top:16px;}
+  .sheet button{min-height:56px; border-radius:12px; font-size:18px; font-weight:bold; border:2.5px solid var(--tan);
+    background:#fff; color:var(--ink); padding:10px 16px;}
+  .sheet button.primary{background:var(--red); border-color:var(--red); color:#fff; box-shadow:0 4px 0 #8E2A20;}
+  .sheet button.teal{background:var(--teal); border-color:var(--teal); color:#fff;}
+  .sheet button.quiet{border:none; background:none; color:var(--red); min-height:48px; font-size:16px;}
+  #peek-list{text-align:left; margin:12px auto; max-width:340px; padding:0; list-style:none;}
+  #peek-list li{display:flex; align-items:center; gap:12px; font-size:18px; font-weight:bold;
+    padding:7px 10px; border-bottom:1.5px dashed var(--line);}
+  #peek-list .n{background:var(--teal); color:#fff; border-radius:50%; width:28px; height:28px; flex:none;
+    display:flex; align-items:center; justify-content:center; font-size:15px;}
+  #peek-list .emo{font-size:26px;}
+
+  /* ---------- end ---------- */
+  .end-card{background:var(--paper); border:3px solid var(--tan); border-radius:18px; padding:26px 20px;
+    text-align:center; box-shadow:0 6px 0 rgba(176,137,104,.35);}
+  .end-card h2{margin:0 0 6px; font-size:clamp(30px,6.5vw,44px); color:var(--red); line-height:1.1;}
+  .end-card .big-emo{font-size:70px; line-height:1.1;}
+  #end-stats{font-size:18px; line-height:1.6; margin:12px 0;}
+  #end-stats .stat{display:inline-block; margin:4px 8px; background:#fff; border:2px solid var(--line);
+    border-radius:12px; padding:9px 16px; font-weight:bold;}
+  .end-btns{display:flex; flex-direction:column; gap:10px; max-width:420px; margin:16px auto 0;}
+  .end-btns button{min-height:56px; border-radius:12px; font-size:18px; font-weight:bold;
+    border:2.5px solid var(--tan); background:#fff; color:var(--ink);}
+  .end-btns button.primary{background:var(--red); border-color:var(--red); color:#fff; box-shadow:0 4px 0 #8E2A20;}
+  .end-btns button[hidden]{display:none;}
+
+  @media (hover:hover){
+    .card:not(:disabled):hover{transform:translateY(-3px) rotate(-.6deg); border-color:var(--red);}
+    .chip:hover,.level-card:not(:disabled):hover{border-color:var(--red);}
+    .start-btn:hover,.sheet button.primary:hover,.end-btns button.primary:hover{background:#A93226;}
+  }
+  @media (max-width:560px){
+    .wrap{padding:10px 10px 22px;}
+    .levels{grid-template-columns:1fr;}
+    .level-card{min-height:0;}
+    #tray{gap:6px; margin-top:10px;}
+    #tray.repeat{grid-template-columns:repeat(5,1fr);}
+    .card{min-height:66px; padding:6px 2px 5px; border-radius:11px;}
+    .card .emo{font-size:24px;}
+    .card .cname{font-size:12.5px;}
+    .banner{padding:9px 12px;}
+    .case-strip{padding:8px 12px 9px;}
+    .controls{margin-top:10px;}
+    .ctl{min-height:52px; font-size:16px;}
+  }
+  @media (min-width:700px){
+    #tray.repeat{grid-template-columns:repeat(6,1fr);}
+    #tray.add{grid-template-columns:repeat(6,1fr);}
+    #tray.add .card{min-height:110px;}
+    #tray.add .card .emo{font-size:40px;}
+    #tray.repeat .card{min-height:92px;}
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    .wrap{padding:8px 12px 14px; max-width:1100px;}
+    #tray.repeat{grid-template-columns:repeat(11,1fr);}
+    #tray.add{grid-template-columns:repeat(6,1fr);}
+    #tray.repeat .card,#tray.add .card{min-height:62px;}
+    .card .emo{font-size:22px;}
+    .card .cname{font-size:12px;}
+    #banner{font-size:20px;}
+    .case-strip{margin-top:7px; padding:6px 12px 8px;}
+    .slots{margin-top:5px;} .slot{height:11px;}
+    .controls{margin-top:8px;} .ctl{min-height:48px;}
+    .levels{grid-template-columns:repeat(3,1fr);}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .card{transition:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HOME -->
+  <section id="screen-home" class="screen active">
+    <div class="poster">
+      <div class="kicker">A family packing game</div>
+      <h1>The Growing Suitcase</h1>
+      <div class="tagline">Pack it together. Remember it together.</div>
+      <p class="lede">Take turns adding one silly thing to the suitcase - then repeat the whole chain, in order, every turn.</p>
+      <p class="honest">This game practises remembering a growing sequence together, inside this game. It does not claim to improve general memory or school results.</p>
+      <div class="suitcase-art" aria-hidden="true">
+        <div class="case-handle"></div>
+        <div class="case-body">
+          <div class="sticker s1" id="sticker-1">Weekend Bag</div>
+          <div class="sticker s2 locked" id="sticker-2">Holiday Trunk</div>
+          <div class="sticker s3 locked" id="sticker-3">Grand Tour</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="setup">
+      <h2>Choose your trip</h2>
+      <div class="row-label">Suitcase</div>
+      <div class="levels" id="level-row"></div>
+
+      <div id="theme-block" hidden>
+        <div class="row-label">Holiday theme</div>
+        <div class="chip-row" id="theme-row">
+          <button type="button" class="chip" data-theme="beach" aria-pressed="true">🏖️ Beach</button>
+          <button type="button" class="chip" data-theme="space" aria-pressed="false">🚀 Space</button>
+          <button type="button" class="chip" data-theme="pirate" aria-pressed="false">🏴‍☠️ Pirate</button>
+        </div>
+      </div>
+
+      <div class="row-label">Who is packing?</div>
+      <div class="chip-row" id="mode-row">
+        <button type="button" class="chip" data-mode="group" aria-pressed="true">👨‍👩‍👧‍👦 Together (pass and play)</button>
+        <button type="button" class="chip" data-mode="solo" aria-pressed="false">🧳 Solo</button>
+      </div>
+
+      <div id="players-block">
+        <div class="row-label">Players</div>
+        <div class="chip-row" id="players-row">
+          <button type="button" class="chip" data-players="2" aria-pressed="true">2 players</button>
+          <button type="button" class="chip" data-players="3" aria-pressed="false">3 players</button>
+          <button type="button" class="chip" data-players="4" aria-pressed="false">4 players</button>
+        </div>
+      </div>
+
+      <div class="row-label">Names (optional)</div>
+      <div class="names" id="names-row"></div>
+
+      <button type="button" class="start-btn" id="btn-start">Start packing</button>
+
+      <ul class="how">
+        <li><strong>Player 1</strong> adds the first silly thing. Pass the device.</li>
+        <li>Each turn, <strong>repeat the whole chain in order</strong> from the shuffled tray, then add one more thing.</li>
+        <li>The suitcase is packed when someone repeats the <strong>full target chain</strong> - adding the last item is not enough on its own.</li>
+        <li>Tap out of order and the suitcase <strong>wobbles</strong>. Rewind and retry together, or start a fresh suitcase. Nobody is ever out.</li>
+        <li><strong>Peek</strong> once per repeat turn if you need it - it only costs that turn's clean mark.</li>
+        <li>Close the suitcase any time. Your score is the longest chain you built together.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="screen-game" class="screen">
+    <div class="banner">
+      <div id="banner">Player 1 - add</div>
+      <div id="phase-line"></div>
+    </div>
+    <div class="case-strip">
+      <div class="strip-top">
+        <span id="progress-line">0 of 8 packed</span>
+        <span id="level-line">Level 1 - Weekend Bag</span>
+      </div>
+      <div class="slots" id="slots" aria-hidden="true"></div>
+    </div>
+    <div id="tray" class="add"></div>
+    <div class="controls">
+      <button type="button" class="ctl" id="btn-peek" hidden>👀 Peek at the chain</button>
+      <button type="button" class="ctl" id="btn-close">🧳 Close the suitcase</button>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section id="screen-end" class="screen">
+    <div class="end-card">
+      <div class="big-emo" id="end-emo">🧳</div>
+      <h2 id="end-title">Suitcase closed</h2>
+      <p id="end-line" style="font-size:17px;line-height:1.5;margin:6px 0;"></p>
+      <div id="end-stats"></div>
+      <div class="end-btns">
+        <button type="button" class="primary" id="btn-nextlevel" hidden>Next suitcase</button>
+        <button type="button" id="btn-again">Pack again</button>
+        <button type="button" id="btn-home-end">Back to the poster</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- PASS -->
+<div class="overlay" id="overlay-pass" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="big-emo">🤲</div>
+    <h2 id="pass-title">Pass to Player 2</h2>
+    <p id="pass-line"></p>
+    <div class="btn-col">
+      <button type="button" class="primary" id="btn-ready">I am ready</button>
+      <button type="button" class="quiet" data-close>Close the suitcase instead</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUITCASE PICK (solo) -->
+<div class="overlay" id="overlay-suitcase" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="big-emo" id="suitcase-emo">🧳</div>
+    <h2>The suitcase packed one too</h2>
+    <p id="suitcase-pick-text"></p>
+    <div class="btn-col">
+      <button type="button" class="primary" id="btn-suitcase-ok">Now repeat the chain</button>
+      <button type="button" class="quiet" data-close>Close the suitcase instead</button>
+    </div>
+  </div>
+</div>
+
+<!-- WOBBLE -->
+<div class="overlay" id="overlay-wobble" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="big-emo">🧳💫</div>
+    <h2 id="wobble-title">Wobble!</h2>
+    <p id="wobble-detail"></p>
+    <p>Nobody is out. Decide together:</p>
+    <div class="btn-col">
+      <button type="button" class="primary" id="btn-rewind">Rewind and retry the same chain</button>
+      <button type="button" class="teal" id="btn-fresh">Start a fresh suitcase</button>
+      <button type="button" class="quiet" data-close>Close the suitcase instead</button>
+    </div>
+  </div>
+</div>
+
+<!-- PEEK -->
+<div class="overlay" id="overlay-peek" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>👀 The chain so far</h2>
+    <ol id="peek-list"></ol>
+    <div class="btn-col">
+      <button type="button" class="primary" id="btn-peek-close">Back to the tray</button>
+      <button type="button" class="quiet" data-close>Close the suitcase instead</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/*PURE-START*/
+const LEVELS = [
+  { n:1, name:"Weekend Bag",   target:8,  decoys:2, blurb:"Everyday silly things. Repeat a chain of 8 to pack it." },
+  { n:2, name:"Holiday Trunk", target:12, decoys:4, blurb:"Pick a beach, space or pirate theme. Repeat a chain of 12." },
+  { n:3, name:"Grand Tour",    target:16, decoys:6, blurb:"Every theme mixed, with look-alikes. Repeat a chain of 16." }
+];
+/* 48 cards, 4 themes x 12. pair = look-alike partner id (7 named pairs). */
+const POOL = [
+  /* everyday */
+  {id:"rubber-duck",    name:"rubber duck",     emo:"🦆", theme:"everyday"},
+  {id:"singing-teapot", name:"singing teapot",  emo:"🫖", theme:"everyday"},
+  {id:"red-scarf",      name:"red scarf",       emo:"🧣", theme:"everyday", pair:"red-sock"},
+  {id:"red-sock",       name:"red sock",        emo:"🧦", theme:"everyday", pair:"red-scarf"},
+  {id:"tiny-ladder",    name:"tiny ladder",     emo:"🪜", theme:"everyday"},
+  {id:"spotted-umbrella",name:"spotted umbrella",emo:"☂️", theme:"everyday", pair:"beach-umbrella"},
+  {id:"alarm-clock",    name:"alarm clock",     emo:"⏰", theme:"everyday"},
+  {id:"banana",         name:"banana",          emo:"🍌", theme:"everyday"},
+  {id:"silver-spoon",   name:"silver spoon",    emo:"🥄", theme:"everyday", pair:"silver-fork"},
+  {id:"silver-fork",    name:"silver fork",     emo:"🍴", theme:"everyday", pair:"silver-spoon"},
+  {id:"blue-mug",       name:"blue mug",        emo:"☕", theme:"everyday", pair:"blue-jug"},
+  {id:"blue-jug",       name:"blue jug",        emo:"🫙", theme:"everyday", pair:"blue-mug"},
+  /* beach */
+  {id:"sun-hat",        name:"sun hat",         emo:"👒", theme:"beach"},
+  {id:"sunscreen",      name:"sunscreen",       emo:"🧴", theme:"beach"},
+  {id:"seashell",       name:"seashell",        emo:"🐚", theme:"beach"},
+  {id:"snorkel",        name:"snorkel",         emo:"🤿", theme:"beach"},
+  {id:"surfboard",      name:"surfboard",       emo:"🏄", theme:"beach"},
+  {id:"bucket",         name:"bucket",          emo:"🪣", theme:"beach"},
+  {id:"sandcastle",     name:"sandcastle",      emo:"🏰", theme:"beach"},
+  {id:"flip-flops",     name:"flip-flops",      emo:"🩴", theme:"beach"},
+  {id:"sunglasses",     name:"sunglasses",      emo:"🕶️", theme:"beach"},
+  {id:"beach-umbrella", name:"beach umbrella",  emo:"⛱️", theme:"beach", pair:"spotted-umbrella"},
+  {id:"crab",           name:"crab",            emo:"🦀", theme:"beach"},
+  {id:"ice-cream",      name:"ice-cream",       emo:"🍦", theme:"beach"},
+  /* space */
+  {id:"rocket",         name:"rocket",          emo:"🚀", theme:"space"},
+  {id:"moon-boots",     name:"moon boots",      emo:"🥾", theme:"space"},
+  {id:"star-map",       name:"star map",        emo:"🗺️", theme:"space", pair:"treasure-map"},
+  {id:"robot",          name:"robot",           emo:"🤖", theme:"space"},
+  {id:"telescope",      name:"telescope",       emo:"🔭", theme:"space", pair:"spyglass"},
+  {id:"moon-rock",      name:"moon rock",       emo:"🪨", theme:"space"},
+  {id:"comet",          name:"comet",           emo:"☄️", theme:"space"},
+  {id:"satellite",      name:"satellite",       emo:"🛰️", theme:"space"},
+  {id:"alien",          name:"alien",           emo:"👽", theme:"space"},
+  {id:"ringed-planet",  name:"ringed planet",   emo:"🪐", theme:"space"},
+  {id:"laser-torch",    name:"laser torch",     emo:"🔦", theme:"space"},
+  {id:"space-soup",     name:"space soup",      emo:"🥣", theme:"space"},
+  /* pirate */
+  {id:"treasure-map",   name:"treasure map",    emo:"🗺️", theme:"pirate", pair:"star-map"},
+  {id:"gold-coin",      name:"gold coin",       emo:"🪙", theme:"pirate", pair:"gold-key"},
+  {id:"gold-key",       name:"gold key",        emo:"🔑", theme:"pirate", pair:"gold-coin"},
+  {id:"parrot",         name:"parrot",          emo:"🦜", theme:"pirate"},
+  {id:"pirate-flag",    name:"pirate flag",     emo:"🏴‍☠️", theme:"pirate"},
+  {id:"anchor",         name:"anchor",          emo:"⚓", theme:"pirate"},
+  {id:"cannonball",     name:"cannonball",      emo:"💣", theme:"pirate"},
+  {id:"cutlass",        name:"cutlass",         emo:"⚔️", theme:"pirate"},
+  {id:"ruby-jewel",     name:"ruby jewel",      emo:"💎", theme:"pirate"},
+  {id:"message-bottle", name:"message bottle",  emo:"🍾", theme:"pirate"},
+  {id:"spyglass",       name:"spyglass",        emo:"🔭", theme:"pirate", pair:"telescope"},
+  {id:"peg-leg",        name:"peg leg",         emo:"🦿", theme:"pirate"}
+];
+const BY_ID = {};
+POOL.forEach(c => { BY_ID[c.id] = c; });
+
+function shuffled(arr, rng){
+  const a = arr.slice(); rng = rng || Math.random;
+  for (let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+/* Theme bias for add trays (and the solo suitcase pick). */
+function biasRule(level, theme){
+  if (level === 1) return { theme:"everyday", need:4 };
+  if (level === 2) return { theme:theme || "beach", need:3 };
+  return null;
+}
+/* Exactly 6 distinct non-chain cards, theme-biased per the pin. */
+function makeAddTray(chain, level, theme, rng){
+  rng = rng || Math.random;
+  const inChain = new Set(chain);
+  const avail = POOL.filter(c => !inChain.has(c.id));
+  const rule = biasRule(level, theme);
+  let picked = [];
+  if (rule){
+    const biased = shuffled(avail.filter(c => c.theme === rule.theme), rng);
+    picked = biased.slice(0, Math.min(rule.need, biased.length));
+  }
+  const rest = shuffled(avail.filter(c => picked.indexOf(c) === -1), rng);
+  picked = picked.concat(rest.slice(0, 6 - picked.length));
+  return shuffled(picked, rng).map(c => c.id);
+}
+/* Every chain item exactly once + decoys (2/4/6), distinct, never in chain.
+   L3 decoys prefer look-alikes of chain items. */
+function makeRepeatTray(chain, level, rng){
+  rng = rng || Math.random;
+  const decoyCount = LEVELS[level - 1].decoys;
+  const inChain = new Set(chain);
+  const avail = POOL.filter(c => !inChain.has(c.id));
+  let decoys = [];
+  if (level === 3){
+    const lookIds = [];
+    chain.forEach(id => {
+      const p = BY_ID[id] && BY_ID[id].pair;
+      if (p && !inChain.has(p) && lookIds.indexOf(p) === -1) lookIds.push(p);
+    });
+    const looks = shuffled(lookIds.map(id => BY_ID[id]), rng);
+    decoys = looks.slice(0, Math.min(3, decoyCount, looks.length));
+  }
+  const rest = shuffled(avail.filter(c => decoys.indexOf(c) === -1), rng);
+  decoys = decoys.concat(rest.slice(0, decoyCount - decoys.length));
+  return shuffled(chain.map(id => BY_ID[id]).concat(decoys), rng).map(c => c.id);
+}
+/* Solo: the suitcase picks from the same biased pool (a biased 6-card tray). */
+function pickSuitcaseItem(chain, level, theme, rng){
+  rng = rng || Math.random;
+  const tray = makeAddTray(chain, level, theme, rng);
+  return tray[Math.floor(rng() * tray.length)];
+}
+/*PURE-END*/
+
+/* ---------- progress (localStorage, levels never re-lock) ---------- */
+const SAVE_KEY = "growing-suitcase-progress-v1";
+function loadProgress(){
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw){
+      const p = JSON.parse(raw);
+      return { unlocked: Math.min(3, Math.max(1, p.unlocked || 1)),
+               best: { 1:(p.best&&p.best[1])||0, 2:(p.best&&p.best[2])||0, 3:(p.best&&p.best[3])||0 } };
+    }
+  } catch (e) {}
+  return { unlocked:1, best:{1:0,2:0,3:0} };
+}
+let progress = loadProgress();
+function saveProgress(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch (e) {}
+}
+
+/* ---------- setup state ---------- */
+const setup = { level:1, mode:"group", players:2, theme:"beach" };
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+function renderHome(){
+  const row = $("#level-row");
+  row.innerHTML = "";
+  LEVELS.forEach(lv => {
+    const locked = lv.n > progress.unlocked;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "level-card";
+    b.dataset.level = String(lv.n);
+    b.setAttribute("aria-pressed", String(setup.level === lv.n));
+    b.disabled = locked;
+    const best = progress.best[lv.n];
+    b.innerHTML =
+      '<div class="lv">Level ' + lv.n + (locked ? " - locked" : "") + '</div>' +
+      '<div class="nm">' + lv.name + '</div>' +
+      '<div class="ds">' + (locked
+        ? "Repeat a chain of " + LEVELS[lv.n - 2].target + " at Level " + (lv.n - 1) + " to open this suitcase."
+        : lv.blurb) + '</div>' +
+      (best > 0 ? '<div class="best">Longest chain so far: ' + best + '</div>' : "");
+    b.addEventListener("click", () => { setup.level = lv.n; renderHome(); });
+    row.appendChild(b);
+  });
+  for (let n = 1; n <= 3; n++){
+    $("#sticker-" + n).classList.toggle("locked", n > progress.unlocked);
+  }
+  $("#theme-block").hidden = setup.level !== 2;
+  $$("#theme-row .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.theme === setup.theme)));
+  $$("#mode-row .chip").forEach(c => c.setAttribute("aria-pressed", String(c.dataset.mode === setup.mode)));
+  $("#players-block").hidden = setup.mode !== "group";
+  $$("#players-row .chip").forEach(c => c.setAttribute("aria-pressed", String(Number(c.dataset.players) === setup.players)));
+  renderNameInputs();
+}
+function renderNameInputs(){
+  const row = $("#names-row");
+  const keep = {};
+  $$("#names-row input").forEach(inp => { keep[inp.id] = inp.value; });
+  row.innerHTML = "";
+  const count = setup.mode === "solo" ? 1 : setup.players;
+  for (let i = 1; i <= count; i++){
+    const label = document.createElement("label");
+    label.textContent = setup.mode === "solo" ? "Your name" : "Player " + i;
+    const inp = document.createElement("input");
+    inp.id = "name-" + i;
+    inp.maxLength = 14;
+    inp.placeholder = setup.mode === "solo" ? "You" : "Player " + i;
+    inp.value = keep[inp.id] || "";
+    label.appendChild(inp);
+    row.appendChild(label);
+  }
+}
+$$("#theme-row .chip").forEach(c => c.addEventListener("click", () => { setup.theme = c.dataset.theme; renderHome(); }));
+$$("#mode-row .chip").forEach(c => c.addEventListener("click", () => { setup.mode = c.dataset.mode; renderHome(); }));
+$$("#players-row .chip").forEach(c => c.addEventListener("click", () => { setup.players = Number(c.dataset.players); renderHome(); }));
+
+function readNames(){
+  const count = setup.mode === "solo" ? 1 : setup.players;
+  const names = [];
+  for (let i = 1; i <= count; i++){
+    const inp = $("#name-" + i);
+    const v = inp ? inp.value.trim() : "";
+    names.push(v || (setup.mode === "solo" ? "You" : "Player " + i));
+  }
+  return names;
+}
+
+/* ---------- game state ---------- */
+let G = null;
+function newGame(){
+  const lv = LEVELS[setup.level - 1];
+  G = {
+    level: setup.level, target: lv.target, theme: setup.theme,
+    mode: setup.mode, names: readNames(),
+    chain: [], current: 0, phase: "add", opening: true,
+    repeatIndex: 0, tray: [], doneIds: [],
+    peekUsed: false, cleanEligible: true,
+    clean: 0, repeats: 0, longest: 0, completed: false, ended: false,
+    wobble: null, suitcasePick: null
+  };
+  showScreen("game");
+  startAddPhase();
+}
+function showScreen(name){
+  ["home","game","end"].forEach(s => $("#screen-" + s).classList.toggle("active", s === name));
+  closeOverlays();
+  window.scrollTo(0, 0);
+}
+function closeOverlays(){
+  $$(".overlay").forEach(o => o.classList.remove("open"));
+}
+function curName(){ return G.names[G.current]; }
+function noteChainGrew(){
+  G.longest = Math.max(G.longest, G.chain.length);
+  if (G.chain.length > (progress.best[G.level] || 0)){
+    progress.best[G.level] = G.chain.length;
+    saveProgress();
+  }
+}
+function renderStrip(){
+  $("#progress-line").textContent = G.chain.length + " of " + G.target + " packed";
+  const lv = LEVELS[G.level - 1];
+  $("#level-line").textContent = "Level " + G.level + " - " + lv.name +
+    (G.level === 2 ? " (" + G.theme + ")" : "");
+  const slots = $("#slots");
+  slots.innerHTML = "";
+  for (let i = 0; i < G.target; i++){
+    const d = document.createElement("div");
+    d.className = "slot" + (i < G.chain.length ? " full" : "");
+    slots.appendChild(d);
+  }
+}
+function renderBanner(phaseWord, line){
+  $("#banner").textContent = curName() + " - " + phaseWord;
+  $("#phase-line").textContent = line;
+}
+function renderTray(){
+  const tray = $("#tray");
+  tray.className = G.phase === "repeat" ? "repeat" : "add";
+  tray.id = "tray";
+  tray.innerHTML = "";
+  G.tray.forEach(id => {
+    const c = BY_ID[id];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "card";
+    b.dataset.id = id;
+    const doneAt = G.doneIds.indexOf(id);
+    if (G.phase === "repeat" && doneAt !== -1){
+      b.classList.add("done");
+      b.disabled = true;
+      b.innerHTML = '<span class="pos">' + (doneAt + 1) + '</span>' +
+        '<span class="emo">' + c.emo + '</span><span class="cname">' + c.name + '</span>';
+    } else {
+      b.innerHTML = '<span class="emo">' + c.emo + '</span><span class="cname">' + c.name + '</span>';
+      b.addEventListener("click", () => onCardTap(id));
+    }
+    tray.appendChild(b);
+  });
+  const peek = $("#btn-peek");
+  peek.hidden = G.phase !== "repeat";
+  peek.disabled = G.peekUsed;
+  peek.textContent = G.peekUsed ? "👀 Peek used this turn" : "👀 Peek at the chain";
+  renderStrip();
+}
+
+/* ---------- phases ---------- */
+function startAddPhase(){
+  G.phase = "add";
+  G.tray = makeAddTray(G.chain, G.level, G.theme);
+  G.doneIds = [];
+  renderBanner("add one",
+    G.opening
+      ? "Add the first silly thing to the suitcase."
+      : "Chain repeated. Add one more silly thing (" + G.chain.length + " packed, target " + G.target + ").");
+  renderTray();
+}
+function startRepeatPhase(isRetry){
+  G.phase = "repeat";
+  G.repeatIndex = 0;
+  G.doneIds = [];
+  G.peekUsed = false;
+  if (!isRetry) G.cleanEligible = true;
+  G.tray = makeRepeatTray(G.chain, G.level);
+  renderBanner("repeat the chain",
+    "Tap the " + G.chain.length + " packed things in order. " +
+    (G.chain.length === G.target
+      ? "This is the full chain - repeat it to pack the suitcase."
+      : "Then you add one more."));
+  renderTray();
+}
+function onCardTap(id){
+  if (!G || G.ended) return;
+  if (G.phase === "add"){
+    G.chain.push(id);
+    G.opening = false;
+    noteChainGrew();
+    afterAdd();
+  } else if (G.phase === "repeat"){
+    const expected = G.chain[G.repeatIndex];
+    if (id === expected){
+      G.doneIds.push(id);
+      G.repeatIndex++;
+      if (G.repeatIndex >= G.chain.length){
+        onRepeatSuccess();
+      } else {
+        $("#phase-line").textContent =
+          G.repeatIndex + " of " + G.chain.length + " repeated. Keep going, " + curName() + ".";
+        renderTray();
+      }
+    } else {
+      onWobble(id, expected);
+    }
+  }
+}
+function afterAdd(){
+  /* Adding the target-th item does NOT complete the level.
+     The next turn must repeat the full chain. */
+  if (G.mode === "solo"){
+    if (G.chain.length >= G.target){
+      startRepeatPhase(false);
+    } else {
+      suitcaseAdds();
+    }
+  } else {
+    G.current = (G.current + 1) % G.names.length;
+    G.phase = "pass";
+    $("#banner").textContent = "Pass to " + curName();
+    $("#phase-line").textContent = G.chain.length + " of " + G.target + " packed.";
+    $("#pass-title").textContent = "Pass to " + curName();
+    $("#pass-line").textContent = G.chain.length === G.target
+      ? curName() + ", the suitcase holds the full chain of " + G.target +
+        ". Repeat it in order to pack the suitcase."
+      : curName() + ", repeat the chain of " + G.chain.length + " in order, then add one more thing.";
+    renderTrayKeep();
+    $("#overlay-pass").classList.add("open");
+  }
+}
+function renderTrayKeep(){
+  /* Keep the tray behind the pass sheet, but freeze it. */
+  $$("#tray .card").forEach(b => { b.disabled = true; });
+  $("#btn-peek").hidden = true;
+  renderStrip();
+}
+function suitcaseAdds(){
+  const id = pickSuitcaseItem(G.chain, G.level, G.theme);
+  G.chain.push(id);
+  G.suitcasePick = id;
+  noteChainGrew();
+  G.phase = "suitcase";
+  const c = BY_ID[id];
+  $("#suitcase-emo").textContent = c.emo;
+  $("#suitcase-pick-text").textContent =
+    "The suitcase's pick: the " + c.name + ". That makes " + G.chain.length +
+    " of " + G.target + " packed. Remember where it sits in the chain.";
+  $("#banner").textContent = curName() + " - repeat next";
+  $("#phase-line").textContent = G.chain.length + " of " + G.target + " packed.";
+  renderTrayKeep();
+  $("#overlay-suitcase").classList.add("open");
+}
+function onRepeatSuccess(){
+  G.repeats++;
+  if (G.cleanEligible) G.clean++;
+  if (G.chain.length >= G.target){
+    completeLevel();
+  } else {
+    startAddPhase();
+  }
+}
+function onWobble(tappedId, expectedId){
+  G.cleanEligible = false;
+  G.phase = "wobble";
+  G.wobble = { position: G.repeatIndex + 1, expected: expectedId, tapped: tappedId };
+  const exp = BY_ID[expectedId];
+  $("#wobble-title").textContent = "Wobble! The chain broke at the " + exp.name;
+  $("#wobble-detail").textContent =
+    "Position " + (G.repeatIndex + 1) + " of " + G.chain.length +
+    " - the next thing in the chain was the " + exp.name + " " + exp.emo +
+    ". The chain is still " + G.chain.length + " long.";
+  renderTrayKeep();
+  $("#overlay-wobble").classList.add("open");
+}
+function completeLevel(){
+  G.completed = true;
+  G.ended = true;
+  G.phase = "end";
+  let unlockedNow = false;
+  if (G.level < 3 && progress.unlocked < G.level + 1){
+    progress.unlocked = G.level + 1;
+    unlockedNow = true;
+  }
+  noteChainGrew();
+  saveProgress();
+  const lv = LEVELS[G.level - 1];
+  $("#end-emo").textContent = "🎉🧳";
+  $("#end-title").textContent = "Suitcase packed!";
+  $("#end-line").textContent =
+    "You repeated the full chain of " + G.target + " in order. The " + lv.name + " is packed." +
+    (unlockedNow ? " Level " + (G.level + 1) + " - " + LEVELS[G.level].name + " is open, with a new travel sticker." : "") +
+    (G.level === 3 ? " That is the Grand Tour, done together." : "");
+  renderEndStats();
+  const next = $("#btn-nextlevel");
+  next.hidden = !(G.level < 3 && progress.unlocked >= G.level + 1);
+  next.textContent = G.level < 3 ? "Next suitcase: " + LEVELS[G.level].name : "";
+  showScreen("end");
+}
+function closeSuitcase(){
+  if (!G || G.ended) return;
+  G.ended = true;
+  G.phase = "end";
+  noteChainGrew();
+  saveProgress();
+  $("#end-emo").textContent = "🧳";
+  $("#end-title").textContent = "Suitcase closed";
+  $("#end-line").textContent =
+    "You closed the suitcase with a longest chain of " + G.longest +
+    ". Pack again any time - the chain is new every game.";
+  renderEndStats();
+  $("#btn-nextlevel").hidden = true;
+  showScreen("end");
+}
+function renderEndStats(){
+  const stats = $("#end-stats");
+  stats.innerHTML = "";
+  const items = [
+    "Longest chain: " + G.longest + " of " + G.target,
+    "Clean turns: " + G.clean + " of " + G.repeats + " repeats",
+    "Best at this level: " + (progress.best[G.level] || 0)
+  ];
+  items.forEach(t => {
+    const s = document.createElement("span");
+    s.className = "stat";
+    s.textContent = t;
+    stats.appendChild(s);
+  });
+}
+
+/* ---------- controls ---------- */
+$("#btn-start").addEventListener("click", newGame);
+$("#btn-ready").addEventListener("click", () => {
+  closeOverlays();
+  startRepeatPhase(false);
+});
+$("#btn-suitcase-ok").addEventListener("click", () => {
+  closeOverlays();
+  startRepeatPhase(false);
+});
+$("#btn-rewind").addEventListener("click", () => {
+  closeOverlays();
+  /* Same player, identical chain, tray reshuffled, peek reset.
+     The wobble already cost this turn its clean mark. */
+  startRepeatPhase(true);
+});
+$("#btn-fresh").addEventListener("click", () => {
+  closeOverlays();
+  const longest = G.longest;
+  G.chain = [];
+  G.current = 0;
+  G.opening = true;
+  G.clean = 0;
+  G.repeats = 0;
+  G.wobble = null;
+  G.longest = longest;
+  startAddPhase();
+});
+$("#btn-peek").addEventListener("click", () => {
+  if (!G || G.phase !== "repeat" || G.peekUsed) return;
+  G.peekUsed = true;
+  G.cleanEligible = false;
+  const list = $("#peek-list");
+  list.innerHTML = "";
+  G.chain.forEach((id, i) => {
+    const c = BY_ID[id];
+    const li = document.createElement("li");
+    li.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="emo">' + c.emo +
+      '</span><span>' + c.name + '</span>';
+    list.appendChild(li);
+  });
+  renderTray(); /* refresh peek button state; tray order unchanged */
+  $("#overlay-peek").classList.add("open");
+});
+$("#btn-peek-close").addEventListener("click", () => {
+  $("#overlay-peek").classList.remove("open");
+});
+$("#btn-close").addEventListener("click", closeSuitcase);
+$$("[data-close]").forEach(b => b.addEventListener("click", closeSuitcase));
+$("#btn-again").addEventListener("click", () => { renderHome(); newGame(); });
+$("#btn-nextlevel").addEventListener("click", () => {
+  if (G && G.level < 3) setup.level = G.level + 1;
+  renderHome();
+  newGame();
+});
+$("#btn-home-end").addEventListener("click", () => { renderHome(); showScreen("home"); });
+
+renderHome();
+
+/* Small harmless test hook, like the earlier Week 4 games. */
+window.__gs = {
+  POOL, LEVELS, BY_ID, makeAddTray, makeRepeatTray, pickSuitcaseItem,
+  getProgress: () => JSON.parse(JSON.stringify(progress)),
+  getState: () => G ? JSON.parse(JSON.stringify({
+    level:G.level, target:G.target, theme:G.theme, mode:G.mode, names:G.names,
+    chain:G.chain, current:G.current, phase:G.phase, opening:G.opening,
+    repeatIndex:G.repeatIndex, tray:G.tray, doneIds:G.doneIds,
+    peekUsed:G.peekUsed, cleanEligible:G.cleanEligible,
+    clean:G.clean, repeats:G.repeats, longest:G.longest,
+    completed:G.completed, ended:G.ended, wobble:G.wobble, suitcasePick:G.suitcasePick
+  })) : null
+};
+</script>
+</body>
+</html>
